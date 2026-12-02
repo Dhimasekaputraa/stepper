@@ -111,7 +111,7 @@ class _AiInstructorTest extends State<AiInstructorTest> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Stepper Instructor',
+            const Text('Stevi',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
           Row(children: [
