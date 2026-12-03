@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'services/ai_instructor_service.dart';
+import 'core/theme/app_theme.dart';
+import 'features/tracker/presentation/sensor_test_screen.dart';
 
 void main() {
   const apiKey = String.fromEnvironment('GEMINI_API_KEY');
@@ -15,11 +17,8 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorSchemeSeed: Colors.teal,
-        useMaterial3: true,
-      ),
-      home: AiInstructorTest(apiKey: apiKey),
+      theme: AppTheme.light(),
+      home: const SensorTestScreen(),
     );
   }
 }
