@@ -1,0 +1,582 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:provider/provider.dart';
+import '../core/app_theme.dart';
+import '../core/calculations.dart';
+import '../core/formatters.dart';
+import '../core/greeting.dart';
+import '../data/models/chat_message.dart';
+import '../state/app_state.dart';
+import '../state/chat_controller.dart';
+import '../widgets/common.dart';
+
+
+class AiAssistantScreen extends StatefulWidget {
+  const AiAssistantScreen({super.key});
+
+  @override
+  State<AiAssistantScreen> createState() => _AiAssistantScreenState();
+}
+
+class _AiAssistantScreenState extends State<AiAssistantScreen> {
+  static const _suggestions = [
+    'Tips Target di musim hujan',
+    'Penyesuaian Target harian',
+  ];
+
+  final TextEditingController _input = TextEditingController();
+  final ScrollController _scroll = ScrollController();
+  int _lastItemCount = 0;
+
+  @override
+  void dispose() {
+    _input.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      _scroll.animateTo(
+        _scroll.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  Future<void> _submit(String raw) async {
+    final text = raw.trim();
+    if (text.isEmpty) return;
+
+    final app = context.read<AppState>();
+    final chat = context.read<ChatController>();
+    if (chat.isSending) return;
+
+    if (!app.settings.aiConsentGiven) {
+      final agreed = await showAiConsentDialog(context);
+      if (agreed != true) return;
+      await app.grantAiConsent();
+    }
+    if (!mounted) return;
+
+    _input.clear();
+    chat.send(text);
+  }
+
+  Future<void> _confirmClear() async {
+    final chat = context.read<ChatController>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    final confirmed = await showClearChatDialog(context);
+    if (confirmed != true) return;
+
+    try {
+      await chat.clearHistory();
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Riwayat chat dihapus.')),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Gagal menghapus riwayat. Coba lagi.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final chat = context.watch<ChatController>();
+    final profile = app.profile;
+    if (profile == null) return const SizedBox.shrink();
+
+    final messages = chat.messages;
+    final itemCount = messages.length + (chat.isSending ? 1 : 0);
+    if (itemCount != _lastItemCount) {
+      _lastItemCount = itemCount;
+      _scrollToBottom();
+    }
+
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final steps = app.todaySteps;
+    final target = profile.dailyStepTarget;
+    final kcal =
+        estimateCalories(steps, profile.heightCm, profile.weightKg, profile.gender);
+
+    return Column(
+      children: [
+        const AppHeader(),
+        Expanded(
+          child: ListView.builder(
+            controller: _scroll,
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+            itemCount: 2 + itemCount,
+            itemBuilder: (context, index) {
+              if (index == 0) {
+                return _ChatIntro(
+                  steps: steps,
+                  target: target,
+                  kcal: kcal,
+                  canClear: !chat.isSending && messages.isNotEmpty,
+                  onClear: _confirmClear,
+                );
+              }
+              if (index == 1) {
+                return _ChatBubble(
+                  message: ChatMessage(
+                    sessionId: 0,
+                    role: ChatMessage.roleModel,
+                    content: buildGreeting(profile, steps),
+                    status: ChatMessage.statusSent,
+                    createdAt: chat.greetingTime.millisecondsSinceEpoch,
+                  ),
+                );
+              }
+              final i = index - 2;
+              if (i >= messages.length) return const _TypingBubble();
+              final message = messages[i];
+              return _ChatBubble(
+                message: message,
+                onRetry: message.isFailed && message.id != null
+                    ? () => chat.retry(message.id!)
+                    : null,
+              );
+            },
+          ),
+        ),
+        if (chat.errorText != null)
+          Container(
+            width: double.infinity,
+            color: const Color(0xFFFDECEA),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            child: Text(
+              chat.errorText!,
+              style: AppText.body(12, color: AppColors.danger, weight: FontWeight.w600),
+            ),
+          ),
+        if (!keyboardOpen)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Pertanyaan Terkait', style: AppText.body(16, weight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    for (final s in _suggestions)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: chat.isSending ? null : () => _submit(s),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.mint,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Text(
+                            s,
+                            style: AppText.body(11, weight: FontWeight.w600, color: AppColors.dark),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        _InputBar(
+          controller: _input,
+          sending: chat.isSending,
+          onSubmit: _submit,
+        ),
+      ],
+    );
+  }
+}
+
+Future<bool?> showAiConsentDialog(BuildContext context) {
+  return showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      backgroundColor: AppColors.background,
+      title: Text('Izinkan Stevi memakai datamu?', style: AppText.display(22)),
+      content: Text(
+        'Agar Stevi bisa memberi saran yang sesuai, pesan obrolanmu beserta '
+        'nama panggilan, usia, jenis kelamin, tinggi dan berat badan, target, '
+        'serta riwayat langkah 7 hari terakhir dikirim ke layanan Gemini '
+        '(Google) setiap kali kamu mengobrol. Data lainnya tetap di '
+        'perangkatmu.',
+        style: AppText.body(13, height: 1.5),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text('Batal', style: AppText.body(14, weight: FontWeight.w700, color: AppColors.muted)),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text('Setuju', style: AppText.body(14, weight: FontWeight.w700, color: Colors.white)),
+        ),
+      ],
+    ),
+  );
+}
+
+Future<bool?> showClearChatDialog(BuildContext context) {
+  return showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      backgroundColor: AppColors.background,
+      title: Text('Hapus riwayat chat?', style: AppText.display(22)),
+      content: Text(
+        'Semua pesanmu dengan Stevi akan dihapus dari perangkat ini dan '
+        'tidak bisa dikembalikan. Data langkah dan profilmu tidak ikut '
+        'terhapus.',
+        style: AppText.body(13, height: 1.5),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text('Batal', style: AppText.body(14, weight: FontWeight.w700, color: AppColors.muted)),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text('Hapus', style: AppText.body(14, weight: FontWeight.w700, color: Colors.white)),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ChatIntro extends StatelessWidget {
+  const _ChatIntro({
+    required this.steps,
+    required this.target,
+    required this.kcal,
+    required this.canClear,
+    required this.onClear,
+  });
+
+  final int steps;
+  final int target;
+  final int kcal;
+  final bool canClear;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final percent = (progressRatio(steps, target) * 100).round();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text('Stevi', style: AppText.display(38))),
+              PopupMenuButton<String>(
+                tooltip: 'Menu chat',
+                icon: const Icon(Icons.more_vert, color: AppColors.ink),
+                onSelected: (_) => onClear(),
+                itemBuilder: (context) => [
+                  PopupMenuItem<String>(
+                    value: 'clear',
+                    enabled: canClear,
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.delete_outline,
+                          size: 20,
+                          color: canClear ? AppColors.danger : AppColors.border,
+                        ),
+                        const SizedBox(width: 10),
+                        Text('Hapus riwayat', style: AppText.body(14)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Konsultasi progres aktivitas, rekomendasi langkah, & tips '
+            'pemulihan harianmu.',
+            style: AppText.body(13, height: 1.4),
+          ),
+          const SizedBox(height: 16),
+          OutlineCard(
+            borderColor: AppColors.dark,
+            radius: 24,
+            padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Progress Hari ini',
+                  style: AppText.body(16, weight: FontWeight.w800, color: AppColors.dark),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: formatInt(steps),
+                                style: AppText.body(36, weight: FontWeight.w800, color: AppColors.dark),
+                              ),
+                              TextSpan(
+                                text: '/${formatInt(target)} ($percent%)',
+                                style: AppText.body(17, weight: FontWeight.w700, color: AppColors.muted),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: AppColors.mintSoft,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        '$kcal kkal',
+                        style: AppText.body(15, weight: FontWeight.w800, color: AppColors.dark),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Avatar extends StatelessWidget {
+  const _Avatar({required this.isUser});
+
+  final bool isUser;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: isUser ? const Color(0xFFE2E2E2) : AppColors.mint,
+        shape: BoxShape.circle,
+      ),
+      child: Icon(
+        isUser ? Icons.person_rounded : Icons.auto_awesome,
+        size: 18,
+        color: isUser ? AppColors.muted : AppColors.dark,
+      ),
+    );
+  }
+}
+
+class _ChatBubble extends StatelessWidget {
+  const _ChatBubble({required this.message, this.onRetry});
+
+  final ChatMessage message;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final isUser = message.isUser;
+    final time = message.time;
+
+    final bubble = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: isUser ? const Color(0xFFE6E6E6) : AppColors.mint,
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(isUser ? 20 : 6),
+          topRight: Radius.circular(isUser ? 6 : 20),
+          bottomLeft: const Radius.circular(20),
+          bottomRight: const Radius.circular(20),
+        ),
+      ),
+      child: isUser
+          ? Text(message.content, style: AppText.body(13, height: 1.45))
+          : MarkdownBody(
+              data: message.content,
+              selectable: true,
+              styleSheet: MarkdownStyleSheet(
+                p: AppText.body(13, height: 1.45),
+                strong: AppText.body(13, weight: FontWeight.w800, height: 1.45),
+                listBullet: AppText.body(13, color: AppColors.dark),
+                blockSpacing: 8,
+              ),
+            ),
+    );
+
+    final details = Column(
+      crossAxisAlignment:
+          isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      children: [
+        Align(
+          alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+          child: bubble,
+        ),
+        const SizedBox(height: 6),
+        if (message.isFailed)
+          GestureDetector(
+            onTap: onRetry,
+            child: Text(
+              'Gagal terkirim - ketuk untuk coba lagi',
+              style: AppText.body(11, weight: FontWeight.w700, color: AppColors.danger),
+            ),
+          )
+        else
+          Text(
+            '${formatClock(time)} ${timeZoneLabel(time)}',
+            style: AppText.body(11, color: AppColors.ink),
+          ),
+      ],
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: isUser
+            ? [Expanded(child: details), const SizedBox(width: 10), const _Avatar(isUser: true)]
+            : [const _Avatar(isUser: false), const SizedBox(width: 10), Expanded(child: details)],
+      ),
+    );
+  }
+}
+
+class _TypingBubble extends StatelessWidget {
+  const _TypingBubble();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Row(
+        children: [
+          const _Avatar(isUser: false),
+          const SizedBox(width: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            decoration: BoxDecoration(
+              color: AppColors.mint,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.dark,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text('Stevi sedang mengetik...', style: AppText.body(12)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InputBar extends StatelessWidget {
+  const _InputBar({
+    required this.controller,
+    required this.sending,
+    required this.onSubmit,
+  });
+
+  final TextEditingController controller;
+  final bool sending;
+  final ValueChanged<String> onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(20, 6, 8, 6),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(color: AppColors.dark),
+          color: Colors.white,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: controller,
+                minLines: 1,
+                maxLines: 4,
+                keyboardType: TextInputType.text,
+                textInputAction: TextInputAction.send,
+                onSubmitted: sending ? null : onSubmit,
+                style: AppText.body(14),
+                decoration: InputDecoration(
+                  hintText: 'Tanyakan ke Stevi...',
+                  hintStyle: AppText.body(14, color: AppColors.muted),
+                  border: InputBorder.none,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Input suara',
+              icon: const Icon(Icons.mic_none_rounded, color: AppColors.muted),
+              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Input suara belum tersedia.')),
+              ),
+            ),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controller,
+              builder: (context, value, _) {
+                final canSend = !sending && value.text.trim().isNotEmpty;
+                return Material(
+                  color: canSend ? AppColors.primary : AppColors.border,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: canSend ? () => onSubmit(controller.text) : null,
+                    child: const Padding(
+                      padding: EdgeInsets.all(9),
+                      child: Icon(Icons.arrow_upward_rounded, color: Colors.white, size: 22),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

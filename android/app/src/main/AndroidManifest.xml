@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Dibutuhkan untuk memanggil Gemini API pada build release. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+
     <application
         android:label="stepper"
         android:name="${applicationName}"
