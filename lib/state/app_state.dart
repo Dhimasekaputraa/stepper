@@ -12,16 +12,33 @@ import '../data/models/user_settings.dart';
 import '../data/repositories/profile_repository.dart';
 import '../data/repositories/step_repository.dart';
 import '../services/ai_instructor_service.dart';
+import '../core/clock.dart';
+import '../data/repositories/sqflite_tracker_repository.dart';
+import '../services/tracker/foreground_step_recorder.dart';
+import '../services/tracker/pedometer_sensor_source.dart';
+import '../services/tracker/step_tracker.dart';
 
 /// State global: profil, pengaturan, langkah, dan tab aktif.
 class AppState extends ChangeNotifier {
   AppState._(this._appDb)
       : profiles = ProfileRepository(_appDb.db),
-        steps = StepRepository(_appDb.db);
+        steps = StepRepository(_appDb.db) {
+    const sensor = PedometerSensorSource();
+    stepRecorder = ForegroundStepRecorder(
+      sensor: sensor,
+      tracker: StepTracker(
+        sensor: sensor,
+        repository: SqfliteTrackerRepository(_appDb.db),
+        clock: const SystemClock(),
+      ),
+      onRecorded: refreshSteps,
+    );
+  }
 
   final AppDatabase _appDb;
   final ProfileRepository profiles;
   final StepRepository steps;
+  late final ForegroundStepRecorder stepRecorder;
 
   Database get database => _appDb.db;
 
@@ -87,7 +104,17 @@ class AppState extends ChangeNotifier {
   /// Rata-rata langkah minggu ini, dihitung dari Senin sampai hari ini.
   int get weekAverage {
     final today = dateOnly(DateTime.now());
-    final elapsed = week.where((d) => !d.date.isAfter(today)).toList();
+    final p = profile;
+    final onboarded = p == null
+        ? null
+        : dateOnly(DateTime.fromMillisecondsSinceEpoch(p.createdAt));
+
+    final elapsed = week.where((d) {
+      if (d.date.isAfter(today)) return false;
+      if (onboarded != null && d.date.isBefore(onboarded)) return false;
+      return true;
+    }).toList();
+
     if (elapsed.isEmpty) return 0;
     final total = elapsed.fold<int>(0, (sum, d) => sum + d.steps);
     return (total / elapsed.length).round();

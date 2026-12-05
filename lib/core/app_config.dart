@@ -11,6 +11,6 @@ class AppConfig {
 
   static const bool seedDemoData = bool.fromEnvironment(
     'SEED_DEMO_DATA',
-    defaultValue: kDebugMode,
+    defaultValue: false,
   );
 }

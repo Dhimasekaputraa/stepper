@@ -7,6 +7,7 @@ import '../data/models/reminder_settings.dart';
 import '../data/models/user_profile.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
+import '../services/tracker/activity_permission.dart';
 
 
 class OnboardingFlow extends StatefulWidget {
@@ -45,6 +46,8 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _saving = true);
     try {
+      await requestActivityPermission(context);
+      if(!mounted) return;
       await app.createProfile(
         nickname: _nameController.text,
         age: _age,

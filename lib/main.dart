@@ -9,6 +9,7 @@ import 'screens/onboarding_flow.dart';
 import 'services/ai_instructor_service.dart';
 import 'state/app_state.dart';
 import 'state/chat_controller.dart';
+import 'widgets/step_tracker_lifecycle.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -43,7 +44,7 @@ class StepperApp extends StatelessWidget {
       title: 'Stepper',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
-      home: const _RootGate(),
+      home: const StepTrackerLifecycle(child: _RootGate()),
     );
   }
 }
