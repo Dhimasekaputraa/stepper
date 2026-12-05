@@ -73,8 +73,9 @@ class _RingPainter extends CustomPainter {
   final double progress;
   final double stroke;
 
-  static const double _startAngle = 100 * math.pi / 180;
-  static const double _sweepAngle = 320 * math.pi / 180;
+  // Mulai dari atas (jam 12) dan berputar penuh 360°
+  static const double _startAngle = -math.pi / 2;
+  static const double _sweepAngle = 2 * math.pi;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -89,9 +90,8 @@ class _RingPainter extends CustomPainter {
     final track = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round
       ..color = AppColors.primarySoft;
-    canvas.drawArc(rect, _startAngle, _sweepAngle, false, track);
+    canvas.drawCircle(rect.center, rect.width / 2, track);
 
     if (progress > 0) {
       final active = Paint()
