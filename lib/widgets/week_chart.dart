@@ -5,10 +5,23 @@ import '../data/models/day_steps.dart';
 
 
 class WeekChart extends StatelessWidget {
-  const WeekChart({super.key, required this.days, required this.average});
+  const WeekChart({
+    super.key,
+    required this.days,
+    required this.average,
+    this.target = 0,
+  });
 
   final List<DaySteps> days;
   final int average;
+
+  final int target;
+
+  int get _ceiling {
+    if (target > 0) return target;
+    final fromDays = days.fold<int>(0, (m, d) => d.target > m ? d.target : m);
+    return fromDays > 0 ? fromDays : 10000;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -22,6 +35,7 @@ class WeekChart extends StatelessWidget {
             painter: _BarsPainter(
               values: [for (final d in days) d.steps.toDouble()],
               average: average.toDouble(),
+              ceiling: _ceiling.toDouble(),
             ),
           ),
         ),
@@ -53,19 +67,25 @@ class WeekChart extends StatelessWidget {
 }
 
 class _BarsPainter extends CustomPainter {
-  _BarsPainter({required this.values, required this.average});
+  _BarsPainter({
+    required this.values,
+    required this.average,
+    required this.ceiling,
+  });
 
   final List<double> values;
   final double average;
+  final double ceiling;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (values.isEmpty) return;
 
-    var maxValue = average;
+    var maxValue = ceiling;
     for (final v in values) {
       if (v > maxValue) maxValue = v;
     }
+    if (average > maxValue) maxValue = average;
     if (maxValue <= 0) maxValue = 1;
     maxValue *= 1.08;
 
@@ -74,8 +94,9 @@ class _BarsPainter extends CustomPainter {
     final barPaint = Paint()..color = AppColors.primary;
 
     for (var i = 0; i < values.length; i++) {
-      final h = values[i] / maxValue * size.height;
-      if (h <= 0) continue;
+      if (values[i] <= 0) continue;
+      var h = values[i] / maxValue * size.height;
+      if (h < 3) h = 3; // tetap terlihat walau langkahnya baru sedikit
       final left = i * slot + (slot - barWidth) / 2;
       canvas.drawRRect(
         RRect.fromRectAndCorners(
@@ -96,7 +117,7 @@ class _BarsPainter extends CustomPainter {
         ..strokeWidth = 1,
     );
 
-    // Garis rata-rata (putus-putus).
+    // Garis rata-rata (putus-putus), pada skala yang sama dengan batang.
     if (average > 0) {
       final y = size.height - average / maxValue * size.height;
       final dash = Paint()
@@ -112,5 +133,7 @@ class _BarsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BarsPainter old) =>
-      old.average != average || old.values.toString() != values.toString();
+      old.average != average ||
+      old.ceiling != ceiling ||
+      old.values.toString() != values.toString();
 }
