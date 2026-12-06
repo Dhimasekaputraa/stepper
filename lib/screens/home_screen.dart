@@ -5,7 +5,10 @@ import '../core/app_theme.dart';
 import '../core/calculations.dart';
 import '../core/formatters.dart';
 import '../state/app_state.dart';
+import '../tracking/tracker_controller.dart';
+import '../widgets/tracker_banner.dart';
 import '../widgets/common.dart';
+import '../widgets/floating_nav.dart';
 import '../widgets/step_ring.dart';
 import '../widgets/week_chart.dart';
 
@@ -30,11 +33,12 @@ class HomeScreen extends StatelessWidget {
         const AppHeader(),
         Expanded(
           child: RefreshIndicator(
-            onRefresh: app.refreshSteps,
+            onRefresh: () => context.read<TrackerController>().refreshNow(),
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+              padding: EdgeInsets.fromLTRB(20, 20, 20, 24 + floatingNavInset(context)),
               children: [
+                const TrackerBanner(),
                 Text('Progres Aktivitas', style: AppText.display(34)),
                 const SizedBox(height: 4),
                 Text('Pantau Aktivitas Harianmu', style: AppText.body(13)),

@@ -7,7 +7,10 @@ import '../core/formatters.dart';
 import '../data/constants.dart';
 import '../data/models/user_profile.dart';
 import '../state/app_state.dart';
+import '../tracking/tracker_controller.dart';
+import '../tracking/tracking_logic.dart';
 import '../widgets/common.dart';
+import '../widgets/floating_nav.dart';
 import 'edit_bio_sheet.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -55,6 +58,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final profile = app.profile;
     if (profile == null) return const SizedBox.shrink();
     final reminder = app.reminder;
+    final tracker = context.watch<TrackerController>();
 
     final targetValue = _dragTarget ?? profile.dailyStepTarget.toDouble();
     final targetInt = targetValue.round();
@@ -64,7 +68,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const AppHeader(),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(24, 22, 24, 28),
+            padding: EdgeInsets.fromLTRB(24, 22, 24, 28 + floatingNavInset(context)),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             children: [
               Text('Profil Pengguna', style: AppText.display(34)),
@@ -217,9 +221,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               _SettingRow(
                 icon: Icons.schedule,
                 title: 'Waktu Aktif Tracker',
-                subtitle: reminder.activeWindowEnabled
-                    ? '${formatHm(reminder.activeStart)} - ${formatHm(reminder.activeEnd)} ${timeZoneLabel(DateTime.now())}'
-                    : 'Seharian penuh',
+                subtitle: (reminder.activeWindowEnabled
+                        ? '${formatHm(reminder.activeStart)} - ${formatHm(reminder.activeEnd)} ${timeZoneLabel(DateTime.now())}'
+                        : 'Seharian penuh') +
+                    (tracker.serviceRunning ? ' · Pemantauan aktif' : ''),
                 link: 'Atur waktu',
                 onLinkTap: () => _pickActiveWindow(context, app),
                 trailing: Switch(
@@ -309,19 +314,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
     if (end == null) return;
 
-    final startMinutes = start.hour * 60 + start.minute;
-    final endMinutes = end.hour * 60 + end.minute;
-    if (endMinutes <= startMinutes) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Jam selesai harus setelah jam mulai.')),
-      );
+    final startHm = hmFromParts(start.hour, start.minute);
+    final endHm = hmFromParts(end.hour, end.minute);
+    final error = validateActiveWindow(startHm, endHm);
+    if (error != null) {
+      messenger.showSnackBar(SnackBar(content: Text(error)));
       return;
     }
     await app.saveReminder(
       reminder.copyWith(
         activeWindowEnabled: true,
-        activeStart: hmFromParts(start.hour, start.minute),
-        activeEnd: hmFromParts(end.hour, end.minute),
+        activeStart: startHm,
+        activeEnd: endHm,
       ),
     );
   }

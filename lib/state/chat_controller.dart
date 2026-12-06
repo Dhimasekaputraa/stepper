@@ -28,11 +28,8 @@ class ChatController extends ChangeNotifier {
   bool get isSending => _sending;
   String? get errorText => _errorText;
   String get modelName => _ai.modelName;
-
-  /// Jam yang ditampilkan pada sapaan awal Stevi.
   DateTime get greetingTime => _greetingAt;
 
-  /// Memuat riwayat obrolan dari database.
   Future<void> ensureLoaded() async {
     if (_sessionId != null || _loading || _app.profile == null) return;
     _loading = true;
@@ -40,10 +37,6 @@ class ChatController extends ChangeNotifier {
       final sessionId = await _repo.getOrCreateChatSession();
       var loaded = await _repo.messages(sessionId);
 
-      // Versi lama aplikasi menyimpan sapaan sebagai pesan pertama (peran
-      // 'model'). Sekarang sapaan tidak disimpan, dan percakapan nyata selalu
-      // diawali pesan pengguna, jadi pesan pertama berperan 'model' pasti
-      // sapaan lama dan dibuang agar tidak muncul dobel dengan nama usang.
       if (loaded.isNotEmpty && !loaded.first.isUser && loaded.first.id != null) {
         await _repo.deleteMessage(loaded.first.id!);
         loaded = loaded.sublist(1);
@@ -79,7 +72,6 @@ class ChatController extends ChangeNotifier {
     await _requestReply(sessionId);
   }
 
-  /// Mengirim ulang pesan pengguna yang gagal.
   Future<void> retry(int messageId) async {
     final sessionId = _sessionId;
     if (_sending || sessionId == null) return;
@@ -96,10 +88,6 @@ class ChatController extends ChangeNotifier {
     await _requestReply(sessionId);
   }
 
-  /// Menghapus seluruh riwayat obrolan. Sapaan Stevi otomatis muncul lagi
-  /// karena dibuat saat layar digambar.
-  /// Tidak melakukan apa-apa saat Stevi sedang menjawab, supaya balasan
-  /// yang datang terlambat tidak masuk ke percakapan yang sudah dihapus.
   Future<void> clearHistory() async {
     final sessionId = _sessionId;
     if (sessionId == null || _sending) return;

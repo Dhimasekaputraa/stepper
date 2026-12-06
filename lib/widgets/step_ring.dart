@@ -1,6 +1,8 @@
 import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
 import '../core/app_theme.dart';
 import '../core/calculations.dart';
 import '../core/formatters.dart';
@@ -73,8 +75,8 @@ class _RingPainter extends CustomPainter {
   final double progress;
   final double stroke;
 
-  static const double _startAngle = 100 * math.pi / 180;
-  static const double _sweepAngle = 320 * math.pi / 180;
+  static const double _startAngle = -math.pi / 2;
+  static const double _fullCircle = 2 * math.pi;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -89,9 +91,8 @@ class _RingPainter extends CustomPainter {
     final track = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round
       ..color = AppColors.primarySoft;
-    canvas.drawArc(rect, _startAngle, _sweepAngle, false, track);
+    canvas.drawCircle(rect.center, rect.width / 2, track);
 
     if (progress > 0) {
       final active = Paint()
@@ -99,7 +100,7 @@ class _RingPainter extends CustomPainter {
         ..strokeWidth = stroke
         ..strokeCap = StrokeCap.round
         ..color = AppColors.primary;
-      canvas.drawArc(rect, _startAngle, _sweepAngle * progress, false, active);
+      canvas.drawArc(rect, _startAngle, _fullCircle * progress, false, active);
     }
   }
 

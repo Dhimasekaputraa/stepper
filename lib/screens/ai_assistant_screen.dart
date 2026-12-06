@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:provider/provider.dart';
+
 import '../core/app_theme.dart';
 import '../core/calculations.dart';
 import '../core/formatters.dart';
@@ -9,6 +10,7 @@ import '../data/models/chat_message.dart';
 import '../state/app_state.dart';
 import '../state/chat_controller.dart';
 import '../widgets/common.dart';
+import '../widgets/floating_nav.dart';
 
 
 class AiAssistantScreen extends StatefulWidget {
@@ -200,6 +202,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     );
   }
 }
+
 
 Future<bool?> showAiConsentDialog(BuildContext context) {
   return showDialog<bool>(
@@ -520,8 +523,9 @@ class _InputBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final navInset = floatingNavInset(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      padding: EdgeInsets.fromLTRB(16, 4, 16, navInset > 0 ? navInset : 12),
       child: Container(
         padding: const EdgeInsets.fromLTRB(20, 6, 8, 6),
         decoration: BoxDecoration(

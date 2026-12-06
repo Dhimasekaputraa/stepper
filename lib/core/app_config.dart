@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+/// flutter run --dart-define=GEMINI_API_KEY=xxxx
 
 class AppConfig {
   AppConfig._();
@@ -11,6 +11,6 @@ class AppConfig {
 
   static const bool seedDemoData = bool.fromEnvironment(
     'SEED_DEMO_DATA',
-    defaultValue: kDebugMode,
+    defaultValue: false,
   );
 }

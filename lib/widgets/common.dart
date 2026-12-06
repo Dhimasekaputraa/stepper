@@ -51,7 +51,6 @@ class AppHeader extends StatelessWidget {
   }
 }
 
-/// Tombol pil: hijau (utama) atau abu-abu (sekunder).
 class PillButton extends StatelessWidget {
   const PillButton({
     super.key,
@@ -108,7 +107,6 @@ class PillButton extends StatelessWidget {
   }
 }
 
-/// Lingkaran mint berisi ikon (dipakai di Profil & onboarding).
 class IconBadge extends StatelessWidget {
   const IconBadge(this.icon, {super.key, this.size = 40});
 
@@ -129,7 +127,6 @@ class IconBadge extends StatelessWidget {
   }
 }
 
-/// Kartu putih berborder tipis.
 class OutlineCard extends StatelessWidget {
   const OutlineCard({
     super.key,
@@ -194,7 +191,6 @@ class ChoiceTile extends StatelessWidget {
   }
 }
 
-/// Pilihan Laki-laki / Perempuan.
 class GenderPicker extends StatelessWidget {
   const GenderPicker({super.key, required this.value, required this.onChanged});
 
@@ -239,7 +235,6 @@ class GenderPicker extends StatelessWidget {
   }
 }
 
-/// Tombol "-" [nilai] "+" dengan dukungan tahan-lama untuk mengulang.
 class CounterPill extends StatelessWidget {
   const CounterPill({
     super.key,

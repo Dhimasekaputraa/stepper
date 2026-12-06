@@ -13,7 +13,7 @@ import '../data/repositories/profile_repository.dart';
 import '../data/repositories/step_repository.dart';
 import '../services/ai_instructor_service.dart';
 
-/// State global: profil, pengaturan, langkah, dan tab aktif.
+
 class AppState extends ChangeNotifier {
   AppState._(this._appDb)
       : profiles = ProfileRepository(_appDb.db),
@@ -28,15 +28,9 @@ class AppState extends ChangeNotifier {
   UserProfile? profile;
   UserSettings settings = const UserSettings();
   ReminderSettings reminder = const ReminderSettings();
-
   int todaySteps = 0;
-
-  /// Senin sampai Minggu pada minggu berjalan (hari mendatang = 0).
   List<DaySteps> week = const [];
-
-  /// 7 hari sebelum hari ini; dipakai sebagai konteks AI.
   List<DaySteps> previousDays = const [];
-
   int tabIndex = 0;
 
   static Future<AppState> create() async {
@@ -56,9 +50,6 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Pembersihan data lama (retensi 90 hari untuk `step_logs`).
-  /// Dijalankan setiap aplikasi dimuat. Kegagalan di sini tidak boleh
-  /// menghalangi aplikasi terbuka, jadi error hanya dicatat.
   Future<void> purgeOldData() async {
     try {
       final cutoff = retentionCutoffKey(DateTime.now(), kStepLogRetentionDays);
@@ -84,7 +75,6 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Rata-rata langkah minggu ini, dihitung dari Senin sampai hari ini.
   int get weekAverage {
     final today = dateOnly(DateTime.now());
     final elapsed = week.where((d) => !d.date.isAfter(today)).toList();

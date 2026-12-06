@@ -20,14 +20,11 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   int _step = 0;
   bool _saving = false;
 
-  // Tahap 1
   final TextEditingController _nameController = TextEditingController();
   Gender _gender = Gender.male;
   int _age = 20;
   int _weight = 70;
   int _height = 170;
-
-  // Tahap 2
   int _stepTarget = 10000;
   int _calorieTarget = 550;
   ActivityWindow _window = ActivityWindow.flexible;
@@ -55,7 +52,6 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
         calorieTarget: _calorieTarget,
         window: _window,
       );
-      // Setelah sukses, root otomatis berpindah ke Beranda.
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
