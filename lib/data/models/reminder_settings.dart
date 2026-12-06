@@ -22,6 +22,7 @@ class ReminderSettings {
     this.activeWindowEnabled = false,
     this.activeStart = '05:00',
     this.activeEnd = '20:00',
+    this.updatedAt,
   });
 
   final bool reminderEnabled;
@@ -30,11 +31,32 @@ class ReminderSettings {
   final String activeStart;
   final String activeEnd;
 
+  // Terakhir diubah (dibaca dari database). Dipakai sebagai batas bawah
+  // hitungan pasif. Null bila belum pernah dibaca dari database.
+  final DateTime? updatedAt;
+
   factory ReminderSettings.fromWindow(ActivityWindow window) {
     return ReminderSettings(
       activeWindowEnabled: window.restrictsTime,
       activeStart: window.start,
       activeEnd: window.end,
+    );
+  }
+
+  /// Satu sakelar Pengingat Gerak: kolom active_window_enabled selalu
+  /// mengikuti reminder_enabled, sehingga skema database tidak perlu diubah.
+  factory ReminderSettings.configured({
+    required bool enabled,
+    required String start,
+    required String end,
+    required int intervalMinutes,
+  }) {
+    return ReminderSettings(
+      reminderEnabled: enabled,
+      idleIntervalMinutes: intervalMinutes,
+      activeWindowEnabled: enabled,
+      activeStart: start,
+      activeEnd: end,
     );
   }
 
@@ -51,6 +73,7 @@ class ReminderSettings {
       activeWindowEnabled: activeWindowEnabled ?? this.activeWindowEnabled,
       activeStart: activeStart ?? this.activeStart,
       activeEnd: activeEnd ?? this.activeEnd,
+      updatedAt: updatedAt,
     );
   }
 
@@ -61,6 +84,9 @@ class ReminderSettings {
       activeWindowEnabled: (m['active_window_enabled'] as num) != 0,
       activeStart: m['active_start'] as String? ?? '05:00',
       activeEnd: m['active_end'] as String? ?? '20:00',
+      updatedAt: m['updated_at'] == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch((m['updated_at'] as num).toInt()),
     );
   }
 
