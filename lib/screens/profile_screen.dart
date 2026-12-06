@@ -8,7 +8,11 @@ import '../data/constants.dart';
 import '../data/models/user_profile.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
+import '../services/reminder/notification_permission.dart';
+import '../services/reminder/reminder_rules.dart';
+import '../widgets/reminder_config_editor.dart';
 import 'edit_bio_sheet.dart';
+import '../widgets/floating_nav.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -54,7 +58,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final app = context.watch<AppState>();
     final profile = app.profile;
     if (profile == null) return const SizedBox.shrink();
-    final reminder = app.reminder;
 
     final targetValue = _dragTarget ?? profile.dailyStepTarget.toDouble();
     final targetInt = targetValue.round();
@@ -64,7 +67,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const AppHeader(),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(24, 22, 24, 28),
+            padding: EdgeInsets.fromLTRB(24, 22, 24, 28 + floatingNavInset(context)),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             children: [
               Text('Profil Pengguna', style: AppText.display(34)),
@@ -214,31 +217,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
               const SizedBox(height: 18),
-              _SettingRow(
-                icon: Icons.schedule,
-                title: 'Waktu Aktif Tracker',
-                subtitle: reminder.activeWindowEnabled
-                    ? '${formatHm(reminder.activeStart)} - ${formatHm(reminder.activeEnd)} ${timeZoneLabel(DateTime.now())}'
-                    : 'Seharian penuh',
-                link: 'Atur waktu',
-                onLinkTap: () => _pickActiveWindow(context, app),
-                trailing: Switch(
-                  value: reminder.activeWindowEnabled,
-                  onChanged: (v) => app.saveReminder(reminder.copyWith(activeWindowEnabled: v)),
-                ),
-              ),
-              const SizedBox(height: 18),
-              _SettingRow(
-                icon: Icons.notifications_active,
-                title: 'Pengingat Gerak',
-                subtitle: 'Setiap ${reminder.idleIntervalMinutes} menit saat pasif',
-                link: 'Atur waktu',
-                onLinkTap: () => _pickInterval(context, app),
-                trailing: Switch(
-                  value: reminder.reminderEnabled,
-                  onChanged: (v) => app.saveReminder(reminder.copyWith(reminderEnabled: v)),
-                ),
-              ),
+              const _ReminderSection(),
             ],
           ),
         ),
@@ -292,100 +271,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Future<void> _pickActiveWindow(BuildContext context, AppState app) async {
-    final reminder = app.reminder;
-    final messenger = ScaffoldMessenger.of(context);
-
-    final start = await showTimePicker(
-      context: context,
-      initialTime: _parseHm(reminder.activeStart),
-      helpText: 'Tracker mulai aktif',
-    );
-    if (start == null || !context.mounted) return;
-    final end = await showTimePicker(
-      context: context,
-      initialTime: _parseHm(reminder.activeEnd),
-      helpText: 'Tracker berhenti aktif',
-    );
-    if (end == null) return;
-
-    final startMinutes = start.hour * 60 + start.minute;
-    final endMinutes = end.hour * 60 + end.minute;
-    if (endMinutes <= startMinutes) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Jam selesai harus setelah jam mulai.')),
-      );
-      return;
-    }
-    await app.saveReminder(
-      reminder.copyWith(
-        activeWindowEnabled: true,
-        activeStart: hmFromParts(start.hour, start.minute),
-        activeEnd: hmFromParts(end.hour, end.minute),
-      ),
-    );
-  }
-
-  TimeOfDay _parseHm(String hm) {
-    final parts = hm.split(':');
-    return TimeOfDay(
-      hour: int.tryParse(parts.first) ?? 5,
-      minute: parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0,
-    );
-  }
-
-  Future<void> _pickInterval(BuildContext context, AppState app) async {
-    var value = app.reminder.idleIntervalMinutes.toDouble();
-    final picked = await showModalBottomSheet<int>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Pengingat Gerak', style: AppText.body(16, weight: FontWeight.w800)),
-                const SizedBox(height: 6),
-                Text(
-                  'Ingatkan aku bergerak setelah pasif selama:',
-                  style: AppText.body(13),
-                ),
-                const SizedBox(height: 10),
-                Center(
-                  child: Text(
-                    '${value.round()} menit',
-                    style: AppText.body(24, weight: FontWeight.w800, color: AppColors.primary),
-                  ),
-                ),
-                Slider(
-                  value: value,
-                  min: Limits.idleMin.toDouble(),
-                  max: Limits.idleMax.toDouble(),
-                  divisions: (Limits.idleMax - Limits.idleMin) ~/ 5,
-                  onChanged: (v) => setSheetState(() => value = v),
-                ),
-                const SizedBox(height: 8),
-                PillButton(
-                  label: 'Simpan',
-                  expand: true,
-                  onPressed: () => Navigator.of(sheetContext).pop(value.round()),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    if (picked != null) {
-      await app.saveReminder(app.reminder.copyWith(idleIntervalMinutes: picked));
-    }
-  }
 }
 
 class _InfoRow extends StatelessWidget {
@@ -436,16 +321,12 @@ class _SettingRow extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.trailing,
-    this.link,
-    this.onLinkTap,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
   final Widget trailing;
-  final String? link;
-  final VoidCallback? onLinkTap;
 
   @override
   Widget build(BuildContext context) {
@@ -460,21 +341,110 @@ class _SettingRow extends StatelessWidget {
               Text(title, style: AppText.body(15, weight: FontWeight.w800)),
               const SizedBox(height: 2),
               Text(subtitle, style: AppText.body(13)),
-              if (link != null)
-                InkWell(
-                  onTap: onLinkTap,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 4, bottom: 2),
-                    child: Text(
-                      link!,
-                      style: AppText.body(10, weight: FontWeight.w600, color: AppColors.primary),
-                    ),
-                  ),
-                ),
             ],
           ),
         ),
         trailing,
+      ],
+    );
+  }
+}
+
+/// Bagian Pengingat Gerak: satu sakelar; bila menyala, muncul input rentang
+/// waktu dan interval. Perubahan disimpan segera selama konfigurasinya valid.
+class _ReminderSection extends StatefulWidget {
+  const _ReminderSection();
+
+  @override
+  State<_ReminderSection> createState() => _ReminderSectionState();
+}
+
+class _ReminderSectionState extends State<_ReminderSection> {
+  late String _start;
+  late String _end;
+  late int _interval;
+
+  @override
+  void initState() {
+    super.initState();
+    final r = context.read<AppState>().reminder;
+    _start = r.activeStart;
+    _end = r.activeEnd;
+    _interval = r.idleIntervalMinutes;
+  }
+
+  Future<void> _toggle(bool on) async {
+    final app = context.read<AppState>();
+    if (on) {
+      final granted = await ensureNotificationPermission(context);
+      if (!granted || !mounted) return;
+    }
+    await app.saveReminder(
+      app.reminder.copyWith(
+        reminderEnabled: on,
+        activeWindowEnabled: on,
+        activeStart: _start,
+        activeEnd: _end,
+        idleIntervalMinutes: _interval,
+      ),
+    );
+  }
+
+  Future<void> _onConfigChanged({
+    String? start,
+    String? end,
+    int? interval,
+  }) async {
+    setState(() {
+      _start = start ?? _start;
+      _end = end ?? _end;
+      _interval = interval ?? _interval;
+    });
+    // Konfigurasi yang belum valid hanya ditampilkan galatnya, tidak disimpan.
+    if (validateReminderConfig(
+          start: _start,
+          end: _end,
+          intervalMinutes: _interval,
+        ) !=
+        null) {
+      return;
+    }
+    final app = context.read<AppState>();
+    await app.saveReminder(
+      app.reminder.copyWith(
+        activeStart: _start,
+        activeEnd: _end,
+        idleIntervalMinutes: _interval,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reminder = context.watch<AppState>().reminder;
+    final on = reminder.reminderEnabled;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _SettingRow(
+          icon: Icons.notifications_active,
+          title: 'Pengingat Gerak',
+          subtitle: on
+              ? '${formatHm(_start)} - ${formatHm(_end)} ${timeZoneLabel(DateTime.now())}, '
+                  'setiap $_interval menit saat pasif'
+              : 'Mati. Nyalakan agar diingatkan bergerak saat terlalu lama diam.',
+          trailing: Switch(value: on, onChanged: _toggle),
+        ),
+        if (on) ...[
+          const SizedBox(height: 16),
+          ReminderConfigEditor(
+            start: _start,
+            end: _end,
+            interval: _interval,
+            onChanged: _onConfigChanged,
+          ),
+        ],
       ],
     );
   }

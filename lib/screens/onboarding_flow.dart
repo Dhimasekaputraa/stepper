@@ -8,6 +8,9 @@ import '../data/models/user_profile.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
 import '../services/tracker/activity_permission.dart';
+import '../services/reminder/notification_permission.dart';
+import '../services/reminder/reminder_rules.dart';
+import '../widgets/reminder_config_editor.dart';
 
 
 class OnboardingFlow extends StatefulWidget {
@@ -31,7 +34,27 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   // Tahap 2
   int _stepTarget = 10000;
   int _calorieTarget = 550;
-  ActivityWindow _window = ActivityWindow.flexible;
+  bool _reminderOn = false;
+  String _remStart = '05:00';
+  String _remEnd = '20:00';
+  int _remInterval = 60;
+
+  bool get _reminderValid =>
+    !_reminderOn ||
+    validateReminderConfig(
+          start: _remStart,
+          end: _remEnd,
+          intervalMinutes: _remInterval,
+        ) ==
+        null;
+  
+  Future<void> _toggleReminder(bool on) async {
+    if (on) {
+      final granted = await ensureNotificationPermission(context);
+      if (!granted || !mounted) return;
+    }
+    setState(() => _reminderOn = on);
+  }
 
   @override
   void dispose() {
@@ -56,7 +79,12 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
         weightKg: _weight,
         stepTarget: _stepTarget,
         calorieTarget: _calorieTarget,
-        window: _window,
+        reminderSettings: ReminderSettings.configured(
+          enabled: _reminderOn,
+          start: _remStart,
+          end: _remEnd,
+          intervalMinutes: _remInterval,
+        ),
       );
       // Setelah sukses, root otomatis berpindah ke Beranda.
     } catch (_) {
@@ -412,72 +440,40 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
             children: [
               Row(
                 children: [
-                  const IconBadge(Icons.schedule, size: 36),
+                  const IconBadge(Icons.notifications_active, size: 36),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text('Waktu Aktivitas', style: AppText.body(17, weight: FontWeight.w700)),
+                    child: Text('Pengingat Gerak',
+                        style: AppText.body(17, weight: FontWeight.w700)),
                   ),
-                  Text(
-                    'Bisa diubah nanti',
-                    style: AppText.body(10, color: AppColors.muted),
-                  ),
+                  Switch(value: _reminderOn, onChanged: _toggleReminder),
                 ],
               ),
-              const SizedBox(height: 14),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final window in ActivityWindow.values) ...[
-                    if (window != ActivityWindow.values.first)
-                      const SizedBox(width: 10),
-                    Expanded(
-                      child: ChoiceTile(
-                        selected: _window == window,
-                        selectedColor: AppColors.mintSoft,
-                        unselectedColor: AppColors.field,
-                        onTap: () => setState(() => _window = window),
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 16,
-                          horizontal: 6,
-                        ),
-                        child: Column(
-                          children: [
-                            Icon(_windowIcon(window), size: 28),
-                            const SizedBox(height: 8),
-                            Text(
-                              window.title,
-                              textAlign: TextAlign.center,
-                              style: AppText.body(13, weight: FontWeight.w700),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              window.subtitle,
-                              textAlign: TextAlign.center,
-                              style: AppText.body(10, weight: FontWeight.w600),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
+              const SizedBox(height: 8),
+              Text(
+                'Diingatkan bergerak bila kamu pasif terlalu lama. '
+                'Bisa diubah nanti di Profil.',
+                style: AppText.body(12, color: AppColors.muted, height: 1.4),
               ),
+              if (_reminderOn) ...[
+                const SizedBox(height: 16),
+                ReminderConfigEditor(
+                  start: _remStart,
+                  end: _remEnd,
+                  interval: _remInterval,
+                  onChanged: ({String? start, String? end, int? interval}) =>
+                      setState(() {
+                    _remStart = start ?? _remStart;
+                    _remEnd = end ?? _remEnd;
+                    _remInterval = interval ?? _remInterval;
+                  }),
+                ),
+              ],
             ],
           ),
         ),
       ],
     );
-  }
-
-  IconData _windowIcon(ActivityWindow window) {
-    switch (window) {
-      case ActivityWindow.morning:
-        return Icons.wb_sunny_outlined;
-      case ActivityWindow.evening:
-        return Icons.wb_twilight;
-      case ActivityWindow.flexible:
-        return Icons.all_inclusive;
-    }
   }
 
   Widget _buildConfirmBar() {
@@ -492,7 +488,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
         const SizedBox(width: 12),
         PillButton(
           label: _saving ? 'Menyimpan...' : 'Konfirmasi',
-          onPressed: _saving ? null : _confirm,
+          onPressed: (_saving || !_reminderValid) ? null : _confirm,
         ),
       ],
     );

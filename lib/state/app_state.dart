@@ -17,6 +17,8 @@ import '../data/repositories/sqflite_tracker_repository.dart';
 import '../services/tracker/foreground_step_recorder.dart';
 import '../services/tracker/pedometer_sensor_source.dart';
 import '../services/tracker/step_tracker.dart';
+import '../services/reminder/reminder_background.dart';
+
 
 /// State global: profil, pengaturan, langkah, dan tab aktif.
 class AppState extends ChangeNotifier {
@@ -135,7 +137,7 @@ class AppState extends ChangeNotifier {
     required int weightKg,
     required int stepTarget,
     required int calorieTarget,
-    required ActivityWindow window,
+    required ReminderSettings reminderSettings, 
   }) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final created = UserProfile(
@@ -152,12 +154,13 @@ class AppState extends ChangeNotifier {
 
     await profiles.createProfile(
       profile: created,
-      reminder: ReminderSettings.fromWindow(window),
+      reminder: reminderSettings,
     );
     if (AppConfig.seedDemoData) {
       await _seedDemoSteps(stepTarget);
     }
     await load();
+    await ReminderScheduler.apply(reminderSettings);
   }
 
   Future<void> _seedDemoSteps(int target) async {
@@ -215,6 +218,7 @@ class AppState extends ChangeNotifier {
   Future<void> saveReminder(ReminderSettings value) async {
     await profiles.saveReminder(value);
     reminder = value;
+    await ReminderScheduler.apply(value);
     notifyListeners();
   }
 

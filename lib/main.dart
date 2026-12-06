@@ -10,11 +10,16 @@ import 'services/ai_instructor_service.dart';
 import 'state/app_state.dart';
 import 'state/chat_controller.dart';
 import 'widgets/step_tracker_lifecycle.dart';
+import 'services/reminder/reminder_background.dart';
+
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
+  await ReminderScheduler.init(); 
   final appState = await AppState.create();
+  if (appState.profile != null) {
+    await ReminderScheduler.apply(appState.reminder);
+  }
   final chat = ChatController(
     appState: appState,
     repository: ChatRepository(appState.database),
