@@ -9,7 +9,7 @@ import '../data/models/chat_message.dart';
 import '../state/app_state.dart';
 import '../state/chat_controller.dart';
 import '../widgets/common.dart';
-
+import '../widgets/floating_nav.dart';
 
 class AiAssistantScreen extends StatefulWidget {
   const AiAssistantScreen({super.key});
@@ -22,6 +22,11 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   static const _suggestions = [
     'Tips Target di musim hujan',
     'Penyesuaian Target harian',
+    'Cara kejar sisa target hari ini',
+    'Evaluasi langkah minggu ini',
+    'Tips jaga konsistensi jalan kaki',
+    'Kapan perlu hari pemulihan?',
+    'Cara tambah langkah di sela kerja',
   ];
 
   final TextEditingController _input = TextEditingController();
@@ -101,8 +106,12 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     final steps = app.todaySteps;
     final target = profile.dailyStepTarget;
-    final kcal =
-        estimateCalories(steps, profile.heightCm, profile.weightKg, profile.gender);
+    final kcal = estimateCalories(
+      steps,
+      profile.heightCm,
+      profile.weightKg,
+      profile.gender,
+    );
 
     return Column(
       children: [
@@ -111,7 +120,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           child: ListView.builder(
             controller: _scroll,
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-            itemCount: 2 + itemCount,
+            itemCount: 2 + itemCount + 1,
             itemBuilder: (context, index) {
               if (index == 0) {
                 return _ChatIntro(
@@ -134,7 +143,17 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                 );
               }
               final i = index - 2;
-              if (i >= messages.length) return const _TypingBubble();
+              if (i == messages.length && chat.isSending) {
+                return const _TypingBubble();
+              }
+              if (i == itemCount) {
+                if (keyboardOpen) return const SizedBox.shrink();
+                return _RelatedQuestions(
+                  suggestions: _suggestions,
+                  disabled: chat.isSending,
+                  onSelect: _submit,
+                );
+              }
               final message = messages[i];
               return _ChatBubble(
                 message: message,
@@ -152,43 +171,11 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             child: Text(
               chat.errorText!,
-              style: AppText.body(12, color: AppColors.danger, weight: FontWeight.w600),
-            ),
-          ),
-        if (!keyboardOpen)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Pertanyaan Terkait', style: AppText.body(16, weight: FontWeight.w800)),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  children: [
-                    for (final s in _suggestions)
-                      InkWell(
-                        borderRadius: BorderRadius.circular(16),
-                        onTap: chat.isSending ? null : () => _submit(s),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.mint,
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Text(
-                            s,
-                            style: AppText.body(11, weight: FontWeight.w600, color: AppColors.dark),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
+              style: AppText.body(
+                12,
+                color: AppColors.danger,
+                weight: FontWeight.w600,
+              ),
             ),
           ),
         _InputBar(
@@ -197,6 +184,68 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           onSubmit: _submit,
         ),
       ],
+    );
+  }
+}
+
+class _RelatedQuestions extends StatelessWidget {
+  const _RelatedQuestions({
+    required this.suggestions,
+    required this.disabled,
+    required this.onSelect,
+  });
+
+  final List<String> suggestions;
+  final bool disabled;
+  final ValueChanged<String> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Pertanyaan Terkait',
+            style: AppText.body(16, weight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            child: Row(
+              children: [
+                for (var i = 0; i < suggestions.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 10),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: disabled ? null : () => onSelect(suggestions[i]),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.mint,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Text(
+                        suggestions[i],
+                        style: AppText.body(
+                          11,
+                          weight: FontWeight.w600,
+                          color: AppColors.dark,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -218,12 +267,22 @@ Future<bool?> showAiConsentDialog(BuildContext context) {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: Text('Batal', style: AppText.body(14, weight: FontWeight.w700, color: AppColors.muted)),
+          child: Text(
+            'Batal',
+            style: AppText.body(
+              14,
+              weight: FontWeight.w700,
+              color: AppColors.muted,
+            ),
+          ),
         ),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
           onPressed: () => Navigator.of(context).pop(true),
-          child: Text('Setuju', style: AppText.body(14, weight: FontWeight.w700, color: Colors.white)),
+          child: Text(
+            'Setuju',
+            style: AppText.body(14, weight: FontWeight.w700, color: Colors.white),
+          ),
         ),
       ],
     ),
@@ -245,12 +304,22 @@ Future<bool?> showClearChatDialog(BuildContext context) {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: Text('Batal', style: AppText.body(14, weight: FontWeight.w700, color: AppColors.muted)),
+          child: Text(
+            'Batal',
+            style: AppText.body(
+              14,
+              weight: FontWeight.w700,
+              color: AppColors.muted,
+            ),
+          ),
         ),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
           onPressed: () => Navigator.of(context).pop(true),
-          child: Text('Hapus', style: AppText.body(14, weight: FontWeight.w700, color: Colors.white)),
+          child: Text(
+            'Hapus',
+            style: AppText.body(14, weight: FontWeight.w700, color: Colors.white),
+          ),
         ),
       ],
     ),
@@ -323,7 +392,11 @@ class _ChatIntro extends StatelessWidget {
               children: [
                 Text(
                   'Progress Hari ini',
-                  style: AppText.body(16, weight: FontWeight.w800, color: AppColors.dark),
+                  style: AppText.body(
+                    16,
+                    weight: FontWeight.w800,
+                    color: AppColors.dark,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -338,11 +411,19 @@ class _ChatIntro extends StatelessWidget {
                             children: [
                               TextSpan(
                                 text: formatInt(steps),
-                                style: AppText.body(36, weight: FontWeight.w800, color: AppColors.dark),
+                                style: AppText.body(
+                                  36,
+                                  weight: FontWeight.w800,
+                                  color: AppColors.dark,
+                                ),
                               ),
                               TextSpan(
                                 text: '/${formatInt(target)} ($percent%)',
-                                style: AppText.body(17, weight: FontWeight.w700, color: AppColors.muted),
+                                style: AppText.body(
+                                  17,
+                                  weight: FontWeight.w700,
+                                  color: AppColors.muted,
+                                ),
                               ),
                             ],
                           ),
@@ -351,14 +432,21 @@ class _ChatIntro extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.mintSoft,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
                         '$kcal kkal',
-                        style: AppText.body(15, weight: FontWeight.w800, color: AppColors.dark),
+                        style: AppText.body(
+                          15,
+                          weight: FontWeight.w800,
+                          color: AppColors.dark,
+                        ),
                       ),
                     ),
                   ],
@@ -424,7 +512,11 @@ class _ChatBubble extends StatelessWidget {
               selectable: true,
               styleSheet: MarkdownStyleSheet(
                 p: AppText.body(13, height: 1.45),
-                strong: AppText.body(13, weight: FontWeight.w800, height: 1.45),
+                strong: AppText.body(
+                  13,
+                  weight: FontWeight.w800,
+                  height: 1.45,
+                ),
                 listBullet: AppText.body(13, color: AppColors.dark),
                 blockSpacing: 8,
               ),
@@ -432,8 +524,9 @@ class _ChatBubble extends StatelessWidget {
     );
 
     final details = Column(
-      crossAxisAlignment:
-          isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      crossAxisAlignment: isUser
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
       children: [
         Align(
           alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
@@ -445,7 +538,11 @@ class _ChatBubble extends StatelessWidget {
             onTap: onRetry,
             child: Text(
               'Gagal terkirim - ketuk untuk coba lagi',
-              style: AppText.body(11, weight: FontWeight.w700, color: AppColors.danger),
+              style: AppText.body(
+                11,
+                weight: FontWeight.w700,
+                color: AppColors.danger,
+              ),
             ),
           )
         else
@@ -461,8 +558,16 @@ class _ChatBubble extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: isUser
-            ? [Expanded(child: details), const SizedBox(width: 10), const _Avatar(isUser: true)]
-            : [const _Avatar(isUser: false), const SizedBox(width: 10), Expanded(child: details)],
+            ? [
+                Expanded(child: details),
+                const SizedBox(width: 10),
+                const _Avatar(isUser: true),
+              ]
+            : [
+                const _Avatar(isUser: false),
+                const SizedBox(width: 10),
+                Expanded(child: details),
+              ],
       ),
     );
   }
@@ -520,8 +625,9 @@ class _InputBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final navInset = floatingNavInset(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      padding: EdgeInsets.fromLTRB(16, 4, 16, navInset > 0 ? navInset : 12),
       child: Container(
         padding: const EdgeInsets.fromLTRB(20, 6, 8, 6),
         decoration: BoxDecoration(
@@ -568,7 +674,11 @@ class _InputBar extends StatelessWidget {
                     onTap: canSend ? () => onSubmit(controller.text) : null,
                     child: const Padding(
                       padding: EdgeInsets.all(9),
-                      child: Icon(Icons.arrow_upward_rounded, color: Colors.white, size: 22),
+                      child: Icon(
+                        Icons.arrow_upward_rounded,
+                        color: Colors.white,
+                        size: 22,
+                      ),
                     ),
                   ),
                 );

@@ -8,6 +8,7 @@ import '../state/app_state.dart';
 import '../widgets/common.dart';
 import '../widgets/step_ring.dart';
 import '../widgets/week_chart.dart';
+import '../widgets/floating_nav.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -33,7 +34,7 @@ class HomeScreen extends StatelessWidget {
             onRefresh: app.refreshSteps,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+              padding: EdgeInsets.fromLTRB(20, 20, 20, 24 + floatingNavInset(context)),
               children: [
                 Text('Progres Aktivitas', style: AppText.display(34)),
                 const SizedBox(height: 4),
