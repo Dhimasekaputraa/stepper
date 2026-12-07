@@ -7,7 +7,9 @@ import '../core/calculations.dart';
 import '../core/formatters.dart';
 import '../data/models/chat_message.dart';
 import '../data/models/day_steps.dart';
+import '../data/models/step_target_proposal.dart';
 import '../data/models/user_profile.dart';
+import 'ai_tools.dart';
 
 
 class AiException implements Exception {
@@ -34,6 +36,25 @@ class AiContext {
   final DateTime now;
 }
 
+/// Hasil satu pertanyaan ke Stevi.
+class AiReply {
+  const AiReply({
+    required this.text,
+    this.proposal,
+    this.functionRounds = 0,
+  });
+
+  /// Jawaban akhir yang ditampilkan di chat.
+  final String text;
+
+  /// Usulan target baru dari `propose_step_target` (null jika tidak ada).
+  /// Usulan ini BELUM diterapkan; pengguna harus mengonfirmasinya.
+  final StepTargetProposal? proposal;
+
+  /// Jumlah putaran function call yang terjadi.
+  final int functionRounds;
+}
+
 class AiInstructorService {
   AiInstructorService({
     required this.apiKey,
@@ -48,9 +69,36 @@ class AiInstructorService {
   static const int maxHistoryTurns = 30;
   static const Duration timeout = Duration(seconds: 45);
 
+  /// Maksimal putaran function call per pertanyaan (BR-26, FR-AI-07).
+  static const int maxFunctionRounds = 5;
+
+  /// Batas total satu pertanyaan, termasuk semua putaran function call.
+  static const Duration totalTimeout = Duration(seconds: 120);
+
+  /// Versi sederhana tanpa function calling; hanya mengembalikan teks.
   Future<String> reply({
     required AiContext context,
     required List<ChatMessage> history,
+  }) async {
+    final result = await respond(context: context, history: history);
+    return result.text;
+  }
+
+  /// Mengirim pertanyaan ke Gemini dan menjalankan loop function calling.
+  ///
+  /// Aturan Gemini 3.x yang dipatuhi di sini:
+  /// - turn `model` yang berisi `functionCall` dikirim kembali APA ADANYA
+  ///   (termasuk `thoughtSignature`), tanpa digabung atau diubah;
+  /// - setiap `functionResponse` memakai `id` dan `name` yang sama dengan
+  ///   `functionCall`-nya, jumlah dan urutannya sama, dan semuanya dikirim
+  ///   dalam satu turn `user`;
+  /// - permintaan selalu diakhiri turn `user`.
+  ///
+  /// Bila [tools] null, function calling dimatikan sepenuhnya.
+  Future<AiReply> respond({
+    required AiContext context,
+    required List<ChatMessage> history,
+    AiToolExecutor? tools,
   }) async {
     if (apiKey.isEmpty) {
       throw AiException(
@@ -59,22 +107,117 @@ class AiInstructorService {
       );
     }
 
-    final contents = buildContents(history);
-    if (contents.isEmpty || contents.last['role'] != 'user') {
+    final base = buildContents(history);
+    if (base.isEmpty || base.last['role'] != 'user') {
       throw AiException('Tidak ada pesan pengguna yang bisa dikirim.');
     }
 
+    final contents = <Map<String, Object?>>[...base];
+    final system = <String, Object?>{
+      'parts': [
+        {'text': buildSystemPrompt(context, toolsEnabled: tools != null)},
+      ],
+    };
+
+    final clock = Stopwatch()..start();
+    var rounds = 0;
+    var malformedRetries = 0;
+
+    while (true) {
+      if (clock.elapsed > totalTimeout) {
+        throw AiException('Stevi terlalu lama merespons. Coba lagi ya.');
+      }
+
+      // Setelah batas putaran, paksa model menjawab dengan teks.
+      final forceText = tools != null && rounds >= maxFunctionRounds;
+      final body = await _generate(
+        system: system,
+        contents: contents,
+        withTools: tools != null,
+        forceText: forceText,
+      );
+
+      final candidate = _firstCandidate(body);
+      final parts = _partsOf(candidate);
+      final calls = [
+        for (final part in parts)
+          if (part is Map && part['functionCall'] is Map) part,
+      ];
+
+      if (calls.isNotEmpty && tools != null) {
+        if (forceText) {
+          throw AiException(
+            'Stevi belum bisa menyelesaikan jawabannya. '
+            'Coba tanyakan dengan cara lain.',
+          );
+        }
+
+        // Kembalikan turn model apa adanya (membawa thoughtSignature).
+        contents.add({'role': 'model', 'parts': parts});
+
+        final responses = <Map<String, Object?>>[];
+        for (final part in calls) {
+          final call = part['functionCall'] as Map;
+          final name = call['name']?.toString() ?? '';
+          final id = call['id'];
+          final rawArgs = call['args'];
+          final args = rawArgs is Map
+              ? Map<String, Object?>.from(rawArgs)
+              : <String, Object?>{};
+
+          final outcome = await tools.execute(name, args);
+          responses.add({
+            'functionResponse': {
+              if (id is String && id.isNotEmpty) 'id': id,
+              'name': name,
+              'response': outcome.response,
+            },
+          });
+        }
+        contents.add({'role': 'user', 'parts': responses});
+        rounds++;
+        continue;
+      }
+
+      final finish = candidate?['finishReason'];
+      if (finish == 'MALFORMED_FUNCTION_CALL' ||
+          finish == 'UNEXPECTED_TOOL_CALL') {
+        if (malformedRetries < 1) {
+          malformedRetries++;
+          continue;
+        }
+        throw AiException('Stevi gagal memproses permintaan ini. Coba lagi ya.');
+      }
+
+      return AiReply(
+        text: _extractText(body),
+        proposal: tools?.proposal,
+        functionRounds: rounds,
+      );
+    }
+  }
+
+  Future<Map<String, dynamic>> _generate({
+    required Map<String, Object?> system,
+    required List<Map<String, Object?>> contents,
+    required bool withTools,
+    required bool forceText,
+  }) async {
     final uri = Uri.https(
       'generativelanguage.googleapis.com',
       '/v1beta/models/$modelName:generateContent',
     );
     final payload = jsonEncode({
-      'systemInstruction': {
-        'parts': [
-          {'text': buildSystemPrompt(context)},
-        ],
-      },
+      'systemInstruction': system,
       'contents': contents,
+      if (withTools)
+        'tools': [
+          {'functionDeclarations': AiToolDeclarations.all},
+        ],
+      if (withTools && forceText)
+        'toolConfig': {
+          'functionCallingConfig': {'mode': 'NONE'},
+        },
     });
 
     http.Response response;
@@ -108,7 +251,27 @@ class AiInstructorService {
     if (response.statusCode != 200) {
       throw AiException(_messageForError(response.statusCode, body));
     }
-    return _extractText(body);
+    return body;
+  }
+
+  static Map? _firstCandidate(Map<String, dynamic> body) {
+    final feedback = body['promptFeedback'];
+    if (feedback is Map && feedback['blockReason'] != null) {
+      throw AiException(
+        'Pesan ini tidak dapat diproses oleh Gemini. Coba ubah pertanyaannya.',
+      );
+    }
+    final candidates = body['candidates'];
+    if (candidates is List && candidates.isNotEmpty && candidates.first is Map) {
+      return candidates.first as Map;
+    }
+    return null;
+  }
+
+  static List<dynamic> _partsOf(Map? candidate) {
+    final content = candidate?['content'];
+    final parts = content is Map ? content['parts'] : null;
+    return parts is List ? parts : const <dynamic>[];
   }
 
   static List<Map<String, Object?>> buildContents(List<ChatMessage> history) {
@@ -146,7 +309,42 @@ class AiInstructorService {
     ];
   }
 
-  static String buildSystemPrompt(AiContext ctx) {
+  static const String _recommendationPlain = '''
+      Kamu boleh mengusulkan perubahan target langkah harian, jam aktif tracker,
+      dan jadwal pengingat. Namun jangan pernah menganggap usulan itu sudah
+      diterapkan. Perubahan hanya berlaku bila pengguna mengubahnya sendiri di
+      menu Profil. Jelaskan usulanmu, lalu tunggu pengguna memutuskan.''';
+
+  static const String _recommendationWithTools = '''
+      Kamu punya fungsi untuk membaca data langkah pengguna dari database lokal
+      dan satu fungsi, propose_step_target, untuk mengusulkan target langkah
+      harian yang baru.
+
+      - Untuk angka di luar konteks di atas (rentang tanggal tertentu, minggu
+        lalu, rata-rata beberapa minggu), panggil fungsi baca. Jangan menebak
+        angka.
+      - Saat pengguna meminta rekomendasi atau penyesuaian target langkah
+        harian: cek datanya dengan fungsi baca bila perlu, tentukan SATU target
+        baru yang realistis, lalu panggil propose_step_target dengan target dan
+        alasan singkat.
+      - Target usulan harus kelipatan 500, antara 5.000 sampai 20.000 langkah,
+        dan berubah bertahap (kira-kira naik atau turun sekitar 10% dari
+        target sekarang, bukan lompatan besar).
+      - Setelah propose_step_target dijawab, jelaskan usulanmu dengan bahasa
+        natural: target lama, target baru, dan alasannya. Sampaikan bahwa
+        target baru HANYA berubah jika pengguna menekan tombol "Terapkan" pada
+        kartu konfirmasi yang muncul.
+      - JANGAN pernah mengatakan target sudah diubah atau sudah diterapkan.
+        Hasil propose_step_target selalu berarti menunggu konfirmasi.
+      - Jangan memanggil propose_step_target bila pengguna hanya bertanya atau
+        meminta evaluasi, bila data belum cukup untuk menilai (misalnya baru
+        satu-dua hari), atau bila target sekarang sudah pas. Jelaskan saja
+        alasannya.
+      - Paling banyak satu usulan target per jawaban.
+      - Untuk jam aktif tracker dan jadwal pengingat, cukup beri saran;
+        pengguna mengubahnya sendiri di menu Profil.''';
+
+  static String buildSystemPrompt(AiContext ctx, {bool toolsEnabled = false}) {
     final p = ctx.profile;
     final todayKm = distanceKm(ctx.todaySteps, p.heightCm, p.gender);
     final todayKcal =
@@ -232,10 +430,7 @@ class AiInstructorService {
 
       PENGELOLAAN REKOMENDASI
 
-      Kamu boleh mengusulkan perubahan target langkah harian, jam aktif tracker,
-      dan jadwal pengingat. Namun jangan pernah menganggap usulan itu sudah
-      diterapkan. Perubahan hanya berlaku bila pengguna mengubahnya sendiri di
-      menu Profil. Jelaskan usulanmu, lalu tunggu pengguna memutuskan.
+${toolsEnabled ? _recommendationWithTools : _recommendationPlain}
 
       PRIORITAS UTAMA
 

@@ -6,6 +6,7 @@ import '../core/calculations.dart';
 import '../core/formatters.dart';
 import '../core/greeting.dart';
 import '../data/models/chat_message.dart';
+import '../data/models/step_target_proposal.dart';
 import '../state/app_state.dart';
 import '../state/chat_controller.dart';
 import '../widgets/common.dart';
@@ -155,12 +156,30 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                 );
               }
               final message = messages[i];
-              return _ChatBubble(
+              final bubble = _ChatBubble(
                 message: message,
                 onRetry: message.isFailed && message.id != null
                     ? () => chat.retry(message.id!)
                     : null,
               );
+              final proposal = chat.proposal;
+              if (proposal != null &&
+                  message.id != null &&
+                  message.id == chat.proposalMessageId) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    bubble,
+                    _TargetProposalCard(
+                      proposal: proposal,
+                      busy: chat.isApplyingProposal,
+                      onApply: chat.confirmProposal,
+                      onDismiss: chat.dismissProposal,
+                    ),
+                  ],
+                );
+              }
+              return bubble;
             },
           ),
         ),
@@ -568,6 +587,151 @@ class _ChatBubble extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(child: details),
               ],
+      ),
+    );
+  }
+}
+
+/// Kartu konfirmasi usulan target dari Stevi. Target baru HANYA berlaku
+/// setelah pengguna menekan "Terapkan".
+class _TargetProposalCard extends StatelessWidget {
+  const _TargetProposalCard({
+    required this.proposal,
+    required this.busy,
+    required this.onApply,
+    required this.onDismiss,
+  });
+
+  final StepTargetProposal proposal;
+  final bool busy;
+  final VoidCallback onApply;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final from = formatInt(proposal.currentTarget);
+    final to = formatInt(proposal.proposedTarget);
+
+    final Widget footer;
+    switch (proposal.status) {
+      case ProposalStatus.pending:
+        footer = Row(
+          children: [
+            Expanded(
+              child: PillButton(
+                label: 'Tolak',
+                secondary: true,
+                height: 44,
+                onPressed: busy ? null : onDismiss,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: PillButton(
+                label: busy ? 'Menyimpan...' : 'Terapkan',
+                height: 44,
+                onPressed: busy ? null : onApply,
+              ),
+            ),
+          ],
+        );
+      case ProposalStatus.applied:
+        footer = Row(
+          children: [
+            const Icon(
+              Icons.check_circle_rounded,
+              size: 18,
+              color: AppColors.primary,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Target harianmu sekarang $to langkah.',
+                style: AppText.body(
+                  12,
+                  weight: FontWeight.w700,
+                  color: AppColors.dark,
+                ),
+              ),
+            ),
+          ],
+        );
+      case ProposalStatus.dismissed:
+        footer = Text(
+          'Usulan tidak diterapkan. Targetmu tetap $from langkah.',
+          style: AppText.body(12, weight: FontWeight.w600, color: AppColors.muted),
+        );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(left: 46, bottom: 16),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceTint,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppColors.primarySoft),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.flag_rounded, size: 18, color: AppColors.primary),
+                const SizedBox(width: 8),
+                Text(
+                  'Usulan target baru',
+                  style: AppText.body(
+                    13,
+                    weight: FontWeight.w800,
+                    color: AppColors.dark,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  from,
+                  style: AppText.body(
+                    15,
+                    weight: FontWeight.w600,
+                    color: AppColors.muted,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(
+                  Icons.arrow_forward_rounded,
+                  size: 16,
+                  color: AppColors.muted,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  to,
+                  style: AppText.body(
+                    22,
+                    weight: FontWeight.w800,
+                    color: AppColors.dark,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'langkah/hari',
+                  style: AppText.body(12, color: AppColors.muted),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              proposal.reason,
+              style: AppText.body(12, height: 1.45),
+            ),
+            const SizedBox(height: 14),
+            footer,
+          ],
+        ),
       ),
     );
   }

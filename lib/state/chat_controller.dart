@@ -1,7 +1,11 @@
 import 'package:flutter/foundation.dart';
+import '../core/app_config.dart';
+import '../data/constants.dart';
 import '../data/models/chat_message.dart';
+import '../data/models/step_target_proposal.dart';
 import '../data/repositories/chat_repository.dart';
 import '../services/ai_instructor_service.dart';
+import '../services/ai_tools.dart';
 import 'app_state.dart';
 
 class ChatController extends ChangeNotifier {
@@ -9,13 +13,16 @@ class ChatController extends ChangeNotifier {
     required AppState appState,
     required ChatRepository repository,
     required AiInstructorService ai,
+    bool? useFunctionCalling,
   })  : _app = appState,
         _repo = repository,
-        _ai = ai;
+        _ai = ai,
+        _useTools = useFunctionCalling ?? AppConfig.aiFunctionCalling;
 
   final AppState _app;
   final ChatRepository _repo;
   final AiInstructorService _ai;
+  final bool _useTools;
 
   final List<ChatMessage> _messages = [];
   int? _sessionId;
@@ -23,6 +30,20 @@ class ChatController extends ChangeNotifier {
   bool _sending = false;
   String? _errorText;
   DateTime _greetingAt = DateTime.now();
+
+  StepTargetProposal? _proposal;
+  int? _proposalMessageId;
+  bool _applyingProposal = false;
+
+  /// Usulan target dari Stevi (menunggu, diterapkan, atau ditolak).
+  /// Hanya satu usulan yang ditampilkan pada satu waktu.
+  StepTargetProposal? get proposal => _proposal;
+
+  /// Id pesan Stevi yang membawa usulan; kartu konfirmasi ditampilkan di
+  /// bawah pesan ini.
+  int? get proposalMessageId => _proposalMessageId;
+
+  bool get isApplyingProposal => _applyingProposal;
 
   List<ChatMessage> get messages => List.unmodifiable(_messages);
   bool get isSending => _sending;
@@ -106,6 +127,8 @@ class ChatController extends ChangeNotifier {
 
     await _repo.clearHistory(sessionId);
     _messages.clear();
+    _proposal = null;
+    _proposalMessageId = null;
     _errorText = null;
     _greetingAt = DateTime.now();
     notifyListeners();
@@ -113,16 +136,36 @@ class ChatController extends ChangeNotifier {
 
   Future<void> _requestReply(int sessionId) async {
     try {
-      final reply = await _ai.reply(
+      final profile = _app.profile;
+      if (profile == null) {
+        throw AiException('Profil belum tersedia. Selesaikan onboarding dulu.');
+      }
+
+      final tools = _useTools
+          ? AiToolExecutor(
+              profile: profile,
+              loadRange: _app.steps.range,
+              now: DateTime.now(),
+            )
+          : null;
+
+      final result = await _ai.respond(
         context: _app.buildAiContext(),
         history: List<ChatMessage>.of(_messages),
+        tools: tools,
       );
       final saved = await _repo.add(
         sessionId: sessionId,
         role: ChatMessage.roleModel,
-        content: reply,
+        content: result.text,
       );
       _messages.add(saved);
+
+      final proposal = result.proposal;
+      if (proposal != null) {
+        _proposal = proposal;
+        _proposalMessageId = saved.id;
+      }
     } on AiException catch (e) {
       await _markLastUserMessageFailed();
       _errorText = e.message;
@@ -133,6 +176,41 @@ class ChatController extends ChangeNotifier {
       _sending = false;
       notifyListeners();
     }
+  }
+
+  /// Pengguna menekan "Terapkan": target harian baru disimpan.
+  /// Hanya jalan untuk usulan yang masih menunggu.
+  Future<void> confirmProposal() async {
+    final current = _proposal;
+    if (current == null || !current.isPending || _applyingProposal) return;
+
+    final target = current.proposedTarget;
+    if (target < Limits.stepTargetMin || target > Limits.stepTargetMax) {
+      _errorText = 'Usulan target di luar rentang yang diizinkan.';
+      notifyListeners();
+      return;
+    }
+
+    _applyingProposal = true;
+    _errorText = null;
+    notifyListeners();
+    try {
+      await _app.updateProfile(dailyStepTarget: target);
+      _proposal = current.copyWith(status: ProposalStatus.applied);
+    } catch (_) {
+      _errorText = 'Gagal menerapkan target baru. Coba lagi.';
+    } finally {
+      _applyingProposal = false;
+      notifyListeners();
+    }
+  }
+
+  /// Pengguna menekan "Tolak": target tidak berubah.
+  void dismissProposal() {
+    final current = _proposal;
+    if (current == null || !current.isPending || _applyingProposal) return;
+    _proposal = current.copyWith(status: ProposalStatus.dismissed);
+    notifyListeners();
   }
 
   Future<void> _markLastUserMessageFailed() async {
