@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:flutter/widgets.dart';
 
 import '../core/app_config.dart';
 import '../core/formatters.dart';
@@ -18,6 +19,7 @@ import '../services/tracker/foreground_step_recorder.dart';
 import '../services/tracker/pedometer_sensor_source.dart';
 import '../services/tracker/step_tracker.dart';
 import '../services/reminder/reminder_background.dart';
+import '../services/reminder/notification_permission.dart';
 
 
 /// State global: profil, pengaturan, langkah, dan tab aktif.
@@ -222,6 +224,19 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> toggleReminder(BuildContext context) async {
+    final nextEnabled = !reminder.reminderEnabled;
+    if (nextEnabled) {
+      final granted = await ensureNotificationPermission(context);
+      if (!granted || !context.mounted) return;
+    }
+    await saveReminder(
+      reminder.copyWith(
+        reminderEnabled: nextEnabled,
+        activeWindowEnabled: nextEnabled,
+      ),
+    );
+  }
 
   Future<void> grantAiConsent() async {
     final updated = settings.copyWith(

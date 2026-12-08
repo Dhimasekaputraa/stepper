@@ -13,6 +13,70 @@ import '../widgets/floating_nav.dart';
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
+  Future<void> _onReminderBellTap(BuildContext context, AppState app) async {
+    final willEnable = !app.reminder.reminderEnabled;
+    await app.toggleReminder(context);
+    if (!context.mounted) return;
+
+    final isEnabledNow = app.reminder.reminderEnabled;
+    if (willEnable && !isEnabledNow) return;
+
+    final duration = isEnabledNow
+        ? const Duration(seconds: 4)
+        : const Duration(seconds: 2);
+
+    final message = isEnabledNow
+        ? 'Pengingat gerak aktif. Atur di halaman profil.'
+        : 'Pengingat gerak dinonaktifkan.';
+
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+
+    final controller = messenger.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        margin: EdgeInsets.fromLTRB(
+          20,
+          0,
+          20,
+          floatingNavInset(context) - 12,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        backgroundColor: AppColors.primary,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+        ),
+        duration: duration,
+        content: Text(
+          message,
+          style: AppText.body(
+            12,
+            weight: FontWeight.w600,
+            color: Colors.white,
+          ),
+        ),
+        action: isEnabledNow
+            ? SnackBarAction(
+                label: 'Profil',
+                textColor: Colors.white,
+                onPressed: () {
+                  messenger.hideCurrentSnackBar();
+                  app.setTab(2);
+                },
+              )
+            : null,
+      ),
+    );
+
+    Future<void>.delayed(duration, () {
+      if (context.mounted) {
+        try {
+          controller.close();
+        } catch (_) {}
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -25,6 +89,7 @@ class HomeScreen extends StatelessWidget {
     final kcal =
         estimateCalories(steps, profile.heightCm, profile.weightKg, profile.gender);
     final remaining = target - steps;
+    final reminderEnabled = app.reminder.reminderEnabled;
 
     return Column(
       children: [
@@ -44,7 +109,8 @@ class HomeScreen extends StatelessWidget {
                   steps: steps,
                   target: target,
                   remaining: remaining,
-                  onBellTap: () => app.setTab(2),
+                  reminderEnabled: reminderEnabled,
+                  onBellTap: () => _onReminderBellTap(context, app),
                 ),
                 const SizedBox(height: 16),
                 Row(
@@ -90,12 +156,14 @@ class _StepsCard extends StatelessWidget {
     required this.steps,
     required this.target,
     required this.remaining,
+    required this.reminderEnabled,
     required this.onBellTap,
   });
 
   final int steps;
   final int target;
   final int remaining;
+  final bool reminderEnabled;
   final VoidCallback onBellTap;
 
   @override
@@ -117,9 +185,11 @@ class _StepsCard extends StatelessWidget {
               ),
               InkResponse(
                 onTap: onBellTap,
-                child: const Icon(
-                  Icons.notifications_rounded,
-                  color: Color(0xFF7A7A7A),
+                child: Icon(
+                  reminderEnabled
+                      ? Icons.notifications_active_rounded
+                      : Icons.notifications_rounded,
+                  color: reminderEnabled ? AppColors.primary : const Color(0xFF7A7A7A),
                   size: 24,
                 ),
               ),
