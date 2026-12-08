@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/app_theme.dart';
 import '../state/app_state.dart';
 import '../state/chat_controller.dart';
 import '../widgets/floating_nav.dart';
@@ -27,12 +28,17 @@ class _MainShellState extends State<MainShell> {
   @override
   Widget build(BuildContext context) {
     final tab = context.select<AppState, int>((s) => s.tabIndex);
-    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final mq = MediaQuery.of(context);
+    final bottomInset = mq.viewInsets.bottom;
+    final keyboardOpen = bottomInset > 0;
 
     return Scaffold(
+      backgroundColor: AppColors.background,
+      resizeToAvoidBottomInset: false,
       body: Stack(
         children: [
           Positioned.fill(
+            bottom: keyboardOpen ? bottomInset + 4 : 0,
             child: IndexedStack(
               index: tab,
               children: const [
@@ -46,7 +52,7 @@ class _MainShellState extends State<MainShell> {
             Positioned(
               left: kFloatingNavSideMargin,
               right: kFloatingNavSideMargin,
-              bottom: kFloatingNavGap + MediaQuery.viewPaddingOf(context).bottom,
+              bottom: kFloatingNavGap + mq.viewPadding.bottom,
               child: FloatingNavBar(
                 index: tab,
                 onTap: (i) {

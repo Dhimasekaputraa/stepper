@@ -167,7 +167,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                   message.id != null &&
                   message.id == chat.proposalMessageId) {
                 return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     bubble,
                     _TargetProposalCard(
@@ -200,6 +200,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         _InputBar(
           controller: _input,
           sending: chat.isSending,
+          keyboardOpen: keyboardOpen,
           onSubmit: _submit,
         ),
       ],
@@ -663,75 +664,84 @@ class _TargetProposalCard extends StatelessWidget {
         );
     }
 
-    return Padding(
-      padding: const EdgeInsets.only(left: 46, bottom: 16),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceTint,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.primarySoft),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.flag_rounded, size: 18, color: AppColors.primary),
-                const SizedBox(width: 8),
-                Text(
-                  'Usulan target baru',
-                  style: AppText.body(
-                    13,
-                    weight: FontWeight.w800,
-                    color: AppColors.dark,
-                  ),
+    final card = Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceTint,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.primarySoft),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.flag_rounded, size: 18, color: AppColors.primary),
+              const SizedBox(width: 8),
+              Text(
+                'Usulan target baru',
+                style: AppText.body(
+                  13,
+                  weight: FontWeight.w800,
+                  color: AppColors.dark,
                 ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Text(
-                  from,
-                  style: AppText.body(
-                    15,
-                    weight: FontWeight.w600,
-                    color: AppColors.muted,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const Icon(
-                  Icons.arrow_forward_rounded,
-                  size: 16,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(
+                from,
+                style: AppText.body(
+                  15,
+                  weight: FontWeight.w600,
                   color: AppColors.muted,
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  to,
-                  style: AppText.body(
-                    22,
-                    weight: FontWeight.w800,
-                    color: AppColors.dark,
-                  ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(
+                Icons.arrow_forward_rounded,
+                size: 16,
+                color: AppColors.muted,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                to,
+                style: AppText.body(
+                  22,
+                  weight: FontWeight.w800,
+                  color: AppColors.dark,
                 ),
-                const SizedBox(width: 6),
-                Text(
-                  'langkah/hari',
-                  style: AppText.body(12, color: AppColors.muted),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              proposal.reason,
-              style: AppText.body(12, height: 1.45),
-            ),
-            const SizedBox(height: 14),
-            footer,
-          ],
-        ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'langkah/hari',
+                style: AppText.body(12, color: AppColors.muted),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            proposal.reason,
+            style: AppText.body(12, height: 1.45),
+          ),
+          const SizedBox(height: 14),
+          footer,
+        ],
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _Avatar(isUser: false),
+          const SizedBox(width: 10),
+          Expanded(child: card),
+        ],
       ),
     );
   }
@@ -776,22 +786,29 @@ class _TypingBubble extends StatelessWidget {
   }
 }
 
+
 class _InputBar extends StatelessWidget {
   const _InputBar({
     required this.controller,
     required this.sending,
+    required this.keyboardOpen,
     required this.onSubmit,
   });
 
   final TextEditingController controller;
   final bool sending;
+  final bool keyboardOpen;
   final ValueChanged<String> onSubmit;
 
   @override
   Widget build(BuildContext context) {
     final navInset = floatingNavInset(context);
+    final bottomPadding = keyboardOpen
+        ? 4.0
+        : (navInset > 0 ? navInset : 12.0);
+
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 4, 16, navInset > 0 ? navInset : 12),
+      padding: EdgeInsets.fromLTRB(16, 4, 16, bottomPadding),
       child: Container(
         padding: const EdgeInsets.fromLTRB(20, 6, 8, 6),
         decoration: BoxDecoration(
