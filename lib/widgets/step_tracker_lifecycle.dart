@@ -3,9 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
 
-/// Membungkus root aplikasi: menjalankan perekam langkah saat profil ada dan
-/// aplikasi di depan, menghentikannya saat ke latar belakang, dan memuat ulang
-/// angka saat aplikasi kembali dibuka (hari bisa sudah berganti).
+/// Membungkus root aplikasi: menjalankan perekam langkah saat profil ada,
+/// membiarkan sensor tetap didengarkan saat aplikasi di-minimize atau layar
+/// dimatikan (selama proses masih hidup), dan memuat ulang angka saat
+/// aplikasi kembali dibuka (hari bisa sudah berganti).
 class StepTrackerLifecycle extends StatefulWidget {
   const StepTrackerLifecycle({super.key, required this.child});
 
@@ -38,11 +39,14 @@ class _StepTrackerLifecycleState extends State<StepTrackerLifecycle>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       if (_app.profile != null) {
+        // Pasang ulang langganan dan ambil snapshot: langkah yang terjadi
+        // selama aplikasi di latar belakang masuk sebagai selisih sensor.
         _app.refreshSteps();
         _app.stepRecorder.start();
       }
     } else {
-      _app.stepRecorder.stop();
+      // Jangan memutus langganan sensor: cukup simpan pembacaan tertunda.
+      _app.stepRecorder.flush();
     }
   }
 

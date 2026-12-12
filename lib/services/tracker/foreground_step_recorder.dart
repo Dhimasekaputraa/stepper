@@ -3,20 +3,17 @@ import 'dart:async';
 import 'step_sensor_source.dart';
 import 'step_tracker.dart';
 
-/// Mencatat langkah selama aplikasi terbuka (foreground).
-///
 /// - start(): snapshot langsung, lalu mendengarkan stream sensor.
-/// - Pembacaan di-throttle agar database tidak ditulis di setiap langkah.
-/// - stop(): menyimpan pembacaan tertunda lalu berhenti. Langkah selama
-///   latar belakang tertangkap lewat delta sensor pada start() berikutnya.
-/// - [onRecorded] dipanggil setelah ada langkah baru tersimpan (dipakai
-///   AppState untuk memuat ulang angka di layar).
+/// - flush(): menyimpan pembacaan yang tertunda tanpa menghentikan langganan.
+///   Dipakai saat aplikasi ke latar belakang
+/// - stop(): menyimpan pembacaan tertunda lalu berhenti sepenuhnya.
+/// - [onRecorded] dipanggil setelah ada langkah baru tersimpan
 class ForegroundStepRecorder {
   ForegroundStepRecorder({
     required this.sensor,
     required this.tracker,
     this.onRecorded,
-    this.throttle = const Duration(seconds: 5),
+    this.throttle = const Duration(seconds: 1),
   });
 
   final StepSensorSource sensor;
@@ -25,7 +22,7 @@ class ForegroundStepRecorder {
   final Duration throttle;
 
   StreamSubscription<SensorReading>? _sub;
-  Timer? _timer;
+  Timer? _cooldown;
   SensorReading? _pending;
 
   void start() {
@@ -38,26 +35,42 @@ class ForegroundStepRecorder {
     );
   }
 
+  /// Menyimpan pembacaan tertunda, langganan sensor tetap hidup.
+  void flush() {
+    _cooldown?.cancel();
+    _cooldown = null;
+    final reading = _pending;
+    _pending = null;
+    if (reading != null) _emit(reading);
+  }
+
   void stop() {
     _sub?.cancel();
     _sub = null;
-    if (_pending != null) _flush();
-    _timer?.cancel();
-    _timer = null;
+    flush();
   }
 
   void _onReading(SensorReading reading) {
-    _pending = reading;
-    _timer ??= Timer(throttle, _flush);
+    if (_cooldown == null) {
+      _emit(reading); // ujung depan: tulis segera
+      _cooldown = Timer(throttle, _onCooldownEnd);
+    } else {
+      _pending = reading; // dalam jeda: simpan yang terbaru saja
+    }
   }
 
-  void _flush() {
-    _timer = null;
+  void _onCooldownEnd() {
+    _cooldown = null;
     final reading = _pending;
     _pending = null;
     if (reading != null) {
-      unawaited(_run(() => tracker.recordReading(reading)));
+      _emit(reading); // ujung belakang
+      _cooldown = Timer(throttle, _onCooldownEnd);
     }
+  }
+
+  void _emit(SensorReading reading) {
+    unawaited(_run(() => tracker.recordReading(reading)));
   }
 
   Future<void> _run(Future<RecordResult> Function() task) async {

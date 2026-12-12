@@ -45,7 +45,8 @@ class SqfliteTrackerRepository implements TrackerRepository {
     return const TrackerSnapshot(lastSensorTotal: null);
   }
 
-  /// Satu transaksi (FR-TRK-03): tracker_state, step_logs, daily_summaries.
+  /// Satu transaksi (FR-TRK-03): tracker_state, step_logs (digabung per
+  /// menit), daily_summaries.
   /// Kolom step_logs.source hanya menerima 'sensor' / 'manual' / 'demo',
   /// jadi parameter [source] dari tracker dipetakan ke 'sensor'.
   @override
@@ -72,14 +73,44 @@ class SqfliteTrackerRepository implements TrackerRepository {
 
       if (delta <= 0) return;
 
-      await txn.insert('step_logs', {
-        'profile_id': kProfileId,
-        'logged_at': nowMs,
-        'log_date': logDate,
-        'steps': delta,
-        'sensor_total': sensorTotal,
-        'source': 'sensor',
-      });
+      // Langkah digabung per menit (FR-TRK-06): satu baris step_logs untuk
+      // setiap menit yang ada langkahnya, bukan satu baris per pembacaan.
+      // Tanpa ini, pembacaan yang sering membuat tabel cepat membengkak.
+      final minuteStart =
+          DateTime(at.year, at.month, at.day, at.hour, at.minute)
+              .millisecondsSinceEpoch;
+      final sameMinute = await txn.query(
+        'step_logs',
+        columns: ['id', 'steps'],
+        where: "profile_id = ? AND log_date = ? AND source = 'sensor' "
+            'AND logged_at >= ?',
+        whereArgs: [kProfileId, logDate, minuteStart],
+        orderBy: 'logged_at DESC',
+        limit: 1,
+      );
+
+      if (sameMinute.isEmpty) {
+        await txn.insert('step_logs', {
+          'profile_id': kProfileId,
+          'logged_at': nowMs,
+          'log_date': logDate,
+          'steps': delta,
+          'sensor_total': sensorTotal,
+          'source': 'sensor',
+        });
+      } else {
+        final row = sameMinute.first;
+        await txn.update(
+          'step_logs',
+          {
+            'steps': (row['steps'] as num).toInt() + delta,
+            'sensor_total': sensorTotal,
+            'logged_at': nowMs, // waktu langkah terakhir pada menit ini
+          },
+          where: 'id = ?',
+          whereArgs: [row['id']],
+        );
+      }
 
       final existing = await txn.query(
         'daily_summaries',
