@@ -11,6 +11,7 @@ import '../state/app_state.dart';
 import '../state/chat_controller.dart';
 import '../widgets/common.dart';
 import '../widgets/floating_nav.dart';
+import '../services/voice_input_service.dart';
 
 class AiAssistantScreen extends StatefulWidget {
   const AiAssistantScreen({super.key});
@@ -32,10 +33,26 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
 
   final TextEditingController _input = TextEditingController();
   final ScrollController _scroll = ScrollController();
+  late final VoiceInputService _voice;
   int _lastItemCount = 0;
 
   @override
+  void initState() {
+    super.initState();
+    _voice = VoiceInputService(
+      onSessionCompleted: (recognized) {
+        if (!mounted || recognized.isEmpty) return;
+        _input.value = TextEditingValue(
+          text: recognized,
+          selection: TextSelection.collapsed(offset: recognized.length),
+        );
+      },
+    );
+  }
+
+  @override
   void dispose() {
+    _voice.dispose();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -50,6 +67,36 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         curve: Curves.easeOut,
       );
     });
+  }
+
+  Future<void> _toggleMic() async {
+    final chat = context.read<ChatController>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    if (_voice.isListening) {
+      final recognized = await _voice.stopListening();
+      if (!mounted) return;
+      if (recognized.isNotEmpty) {
+        _input.value = TextEditingValue(
+          text: recognized,
+          selection: TextSelection.collapsed(offset: recognized.length),
+        );
+      } else if (_voice.errorMessage != null) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(_voice.errorMessage!)),
+        );
+      }
+      return;
+    }
+
+    if (chat.isSending) return;
+    await _voice.startListening();
+    if (!mounted) return;
+    if (_voice.errorMessage != null) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(_voice.errorMessage!)),
+      );
+    }
   }
 
   Future<void> _submit(String raw) async {
@@ -199,8 +246,10 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           ),
         _InputBar(
           controller: _input,
+          voice: _voice,
           sending: chat.isSending,
           keyboardOpen: keyboardOpen,
+          onMicTap: _toggleMic,
           onSubmit: _submit,
         ),
       ],
@@ -790,14 +839,18 @@ class _TypingBubble extends StatelessWidget {
 class _InputBar extends StatelessWidget {
   const _InputBar({
     required this.controller,
+    required this.voice,
     required this.sending,
     required this.keyboardOpen,
+    required this.onMicTap,
     required this.onSubmit,
   });
 
   final TextEditingController controller;
+  final VoiceInputService voice;
   final bool sending;
   final bool keyboardOpen;
+  final VoidCallback onMicTap;
   final ValueChanged<String> onSubmit;
 
   @override
@@ -809,64 +862,99 @@ class _InputBar extends StatelessWidget {
 
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 4, 16, bottomPadding),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(20, 6, 8, 6),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(30),
-          border: Border.all(color: AppColors.dark),
-          color: Colors.white,
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: controller,
-                minLines: 1,
-                maxLines: 4,
-                keyboardType: TextInputType.text,
-                textInputAction: TextInputAction.send,
-                onSubmitted: sending ? null : onSubmit,
-                style: AppText.body(14),
-                decoration: InputDecoration(
-                  hintText: 'Tanyakan ke Stevi...',
-                  hintStyle: AppText.body(14, color: AppColors.muted),
-                  border: InputBorder.none,
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
+      child: AnimatedBuilder(
+        animation: voice,
+        builder: (context, _) {
+          final listening = voice.isListening;
+          final liveTranscript = voice.transcript.trim();
+
+          return Container(
+            padding: const EdgeInsets.fromLTRB(20, 6, 8, 6),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(30),
+              border: Border.all(
+                color: listening ? AppColors.primary : AppColors.dark,
+              ),
+              color: Colors.white,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: listening
+                      ? Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: Text(
+                            liveTranscript.isNotEmpty
+                                ? liveTranscript
+                                : 'Mendengarkan... tekan stop bila selesai',
+                            maxLines: 4,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.body(
+                              14,
+                              color: liveTranscript.isNotEmpty
+                                  ? AppColors.ink
+                                  : AppColors.muted,
+                            ),
+                          ),
+                        )
+                      : TextField(
+                          controller: controller,
+                          minLines: 1,
+                          maxLines: 4,
+                          keyboardType: TextInputType.text,
+                          textInputAction: TextInputAction.send,
+                          onSubmitted: sending ? null : onSubmit,
+                          style: AppText.body(14),
+                          decoration: InputDecoration(
+                            hintText: 'Tanyakan ke Stevi...',
+                            hintStyle: AppText.body(14, color: AppColors.muted),
+                            border: InputBorder.none,
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 10,
+                            ),
+                          ),
+                        ),
                 ),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Input suara',
-              icon: const Icon(Icons.mic_none_rounded, color: AppColors.muted),
-              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Input suara belum tersedia.')),
-              ),
-            ),
-            ValueListenableBuilder<TextEditingValue>(
-              valueListenable: controller,
-              builder: (context, value, _) {
-                final canSend = !sending && value.text.trim().isNotEmpty;
-                return Material(
-                  color: canSend ? AppColors.primary : AppColors.border,
-                  shape: const CircleBorder(),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: canSend ? () => onSubmit(controller.text) : null,
-                    child: const Padding(
-                      padding: EdgeInsets.all(9),
-                      child: Icon(
-                        Icons.arrow_upward_rounded,
-                        color: Colors.white,
-                        size: 22,
-                      ),
-                    ),
+                IconButton(
+                  tooltip: listening
+                      ? 'Hentikan rekam suara'
+                      : 'Input suara',
+                  icon: Icon(
+                    listening ? Icons.stop_rounded : Icons.mic_none_rounded,
+                    color: listening ? AppColors.danger : AppColors.muted,
                   ),
-                );
-              },
+                  onPressed: sending ? null : onMicTap,
+                ),
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: controller,
+                  builder: (context, value, _) {
+                    final canSend =
+                        !sending && !listening && value.text.trim().isNotEmpty;
+                    return Material(
+                      color: canSend ? AppColors.primary : AppColors.border,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: canSend
+                            ? () => onSubmit(controller.text)
+                            : null,
+                        child: const Padding(
+                          padding: EdgeInsets.all(9),
+                          child: Icon(
+                            Icons.arrow_upward_rounded,
+                            color: Colors.white,
+                            size: 22,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
