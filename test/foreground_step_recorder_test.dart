@@ -46,6 +46,13 @@ class _Repo implements TrackerRepository {
   }
 }
 
+Future<void> _settleAsync([
+  Duration delay = const Duration(milliseconds: 50),
+]) async {
+  await Future<void>.delayed(Duration.zero);
+  await Future<void>.delayed(delay);
+}
+
 void main() {
   late _Sensor sensor;
   late _Repo repo;
@@ -64,75 +71,105 @@ void main() {
     );
   });
 
+  tearDown(() async {
+    await testerRunSafeStop(recorder);
+    await sensor.controller.close();
+  });
+
   testWidgets('pembacaan pertama ditulis segera tanpa menunggu jeda',
       (tester) async {
-    recorder.start();
-    await tester.pump();
+    await tester.runAsync(() async {
+      recorder.start();
+      await _settleAsync(Duration.zero);
 
-    sensor.controller.add(const SensorReading(1000)); // baseline
-    await tester.pump();
+      sensor.controller.add(const SensorReading(1000)); // baseline
+      await _settleAsync();
+    });
 
     expect(repo.saves, 1);
-    recorder.stop();
+    expect(repo.lastTotal, 1000);
   });
 
   testWidgets('setelah jeda selesai, langkah berikutnya langsung ditulis',
       (tester) async {
-    recorder.start();
-    await tester.pump();
-    sensor.controller.add(const SensorReading(1000)); // baseline
-    await tester.pump();
+    await tester.runAsync(() async {
+      recorder.start();
+      await _settleAsync(Duration.zero);
 
-    await tester.pump(const Duration(seconds: 2)); // jeda selesai
+      sensor.controller.add(const SensorReading(1000)); // baseline (delta = 0)
+      await _settleAsync();
 
-    sensor.controller.add(const SensorReading(1001));
-    await tester.pump();
+      // Tunggu jeda throttle (1 detik) selesai sepenuhnya.
+      await Future<void>.delayed(const Duration(seconds: 1, milliseconds: 100));
+
+      sensor.controller.add(const SensorReading(1001)); // delta = 1
+      await _settleAsync();
+    });
 
     expect(repo.saves, 2);
     expect(repo.lastTotal, 1001);
     expect(notified, 1);
-    recorder.stop();
   });
 
   testWidgets('beberapa pembacaan dalam satu jeda digabung menjadi satu tulis',
       (tester) async {
-    recorder.start();
-    await tester.pump();
-    sensor.controller.add(const SensorReading(1000)); // baseline
-    await tester.pump();
+    await tester.runAsync(() async {
+      recorder.start();
+      await _settleAsync(Duration.zero);
 
-    sensor.controller.add(const SensorReading(1001));
-    sensor.controller.add(const SensorReading(1002));
-    sensor.controller.add(const SensorReading(1003));
-    await tester.pump();
-    expect(repo.saves, 1); // masih ditahan
+      sensor.controller.add(const SensorReading(1000)); // baseline (delta = 0)
+      await _settleAsync();
 
-    await tester.pump(const Duration(seconds: 1));
+      // Kirim beberapa pembacaan di dalam masa throttle 1 detik.
+      sensor.controller.add(const SensorReading(1001));
+      sensor.controller.add(const SensorReading(1002));
+      sensor.controller.add(const SensorReading(1003));
+      await _settleAsync();
+
+      expect(repo.saves, 1); // masih ditahan di _pending
+
+      // Tunggu hingga cooldown berakhir dan _pending ditulis sekali.
+      await Future<void>.delayed(const Duration(seconds: 1, milliseconds: 100));
+      await _settleAsync();
+    });
+
     expect(repo.saves, 2);
     expect(repo.lastTotal, 1003);
     expect(notified, 1);
-    recorder.stop();
   });
 
   testWidgets('flush menyimpan yang tertunda tanpa menghentikan langganan',
       (tester) async {
-    recorder.start();
-    await tester.pump();
-    sensor.controller.add(const SensorReading(1000)); // baseline
-    await tester.pump();
-    sensor.controller.add(const SensorReading(1004)); // tertahan
-    await tester.pump();
-    expect(repo.saves, 1);
+    await tester.runAsync(() async {
+      recorder.start();
+      await _settleAsync(Duration.zero);
 
-    recorder.flush();
-    await tester.pump();
-    expect(repo.saves, 2);
-    expect(repo.lastTotal, 1004);
+      sensor.controller.add(const SensorReading(1000)); // baseline (delta = 0)
+      await _settleAsync();
 
-    // Langganan masih hidup: pembacaan berikutnya tetap tercatat.
-    sensor.controller.add(const SensorReading(1010));
-    await tester.pump();
-    expect(repo.lastTotal, 1010);
-    recorder.stop();
+      sensor.controller.add(const SensorReading(1004)); // tertahan
+      await _settleAsync();
+      expect(repo.saves, 1);
+
+      recorder.flush();
+      await _settleAsync();
+      expect(repo.saves, 2);
+      expect(repo.lastTotal, 1004);
+      expect(notified, 1);
+
+      // Tunggu masa throttle sebelumnya agar pembacaan berikutnya tidak tertahan.
+      await Future<void>.delayed(const Duration(seconds: 1, milliseconds: 100));
+
+      // Langganan masih hidup: pembacaan berikutnya tetap tercatat.
+      sensor.controller.add(const SensorReading(1010));
+      await _settleAsync();
+      expect(repo.lastTotal, 1010);
+      expect(notified, 2);
+    });
   });
+}
+
+Future<void> testerRunSafeStop(ForegroundStepRecorder recorder) async {
+  recorder.stop();
+  await _settleAsync(Duration.zero);
 }
