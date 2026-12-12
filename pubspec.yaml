@@ -44,7 +44,7 @@ dependencies:
   permission_handler: ^13.0.2
   flutter_local_notifications: ^23.0.4
   workmanager: ^0.10.10
-
+  speech_to_text: ^7.5.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
