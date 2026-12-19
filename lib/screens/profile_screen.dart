@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:provider/provider.dart';
 
 import '../core/app_theme.dart';
@@ -10,7 +11,6 @@ import '../state/app_state.dart';
 import '../widgets/common.dart';
 import '../services/reminder/notification_permission.dart';
 import '../services/reminder/reminder_rules.dart';
-import '../widgets/reminder_config_editor.dart';
 import 'edit_bio_sheet.dart';
 import '../widgets/floating_nav.dart';
 
@@ -183,12 +183,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
               Align(
-                alignment: Alignment.centerRight,
+                alignment: Alignment.centerLeft,
                 child: InkWell(
                   onTap: () => _showPresets(context, app),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text('Lebih lanjut >', style: AppText.body(12, weight: FontWeight.w600)),
+                    child: Text('Preset target', style: AppText.body(12, weight: FontWeight.w600, color: AppColors.primary)),
                   ),
                 ),
               ),
@@ -229,7 +229,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _showPresets(BuildContext context, AppState app) {
     const presets = [
-      (6000, 'Ringan'),
+      (5000, 'Ringan'),
       (10000, 'Moderat'),
       (15000, 'Intensif'),
     ];
@@ -350,8 +350,9 @@ class _SettingRow extends StatelessWidget {
   }
 }
 
-/// Bagian Pengingat Gerak: satu sakelar; bila menyala, muncul input rentang
-/// waktu dan interval. Perubahan disimpan segera selama konfigurasinya valid.
+/// Bagian Pengingat Gerak: satu sakelar; bila menyala, muncul tombol
+/// "Edit waktu pengingat" yang membuka alur: jam mulai -> jam selesai -> jeda
+/// (menit). Hasilnya disimpan setelah semua langkah dikonfirmasi.
 class _ReminderSection extends StatefulWidget {
   const _ReminderSection();
 
@@ -419,6 +420,68 @@ class _ReminderSectionState extends State<_ReminderSection> {
     );
   }
 
+  // ------------------------------------------------------- Alur edit jadwal
+
+  static TimeOfDay _parseHm(String hm) {
+    final parts = hm.split(RegExp(r'[:.]'));
+    final h = int.tryParse(parts.first) ?? 0;
+    final m = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
+    return TimeOfDay(hour: h.clamp(0, 23), minute: m.clamp(0, 59));
+  }
+
+  // Format penyimpanan diasumsikan "HH:mm". Sesuaikan bila aplikasi Anda
+  // memakai format lain pada ReminderConfig.activeStart/activeEnd.
+  static String _formatHm24(TimeOfDay t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  Future<String?> _pickTime(String help, String current) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _parseHm(current),
+      helpText: help,
+      confirmText: 'Lanjut',
+      cancelText: 'Batal',
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
+    return picked == null ? null : _formatHm24(picked);
+  }
+
+  bool _isValid(String start, String end, int interval) {
+    final error = validateReminderConfig(
+      start: start,
+      end: end,
+      intervalMinutes: interval,
+    );
+    if (error == null) return true;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(error.toString())));
+    return false;
+  }
+
+  /// Jam mulai -> jam selesai -> jeda menit. Batal di langkah mana pun
+  /// membatalkan seluruh perubahan.
+  Future<void> _editSchedule() async {
+    final start = await _pickTime('Waktu mulai', _start);
+    if (start == null || !mounted) return;
+
+    final end = await _pickTime('Waktu selesai', _end);
+    if (end == null || !mounted) return;
+    if (!_isValid(start, end, _interval)) return;
+
+    final interval = await showDialog<int>(
+      context: context,
+      builder: (_) => _IntervalPickerDialog(initial: _interval),
+    );
+    if (interval == null || !mounted) return;
+    if (!_isValid(start, end, interval)) return;
+
+    await _onConfigChanged(start: start, end: end, interval: interval);
+  }
+
   @override
   Widget build(BuildContext context) {
     final reminder = context.watch<AppState>().reminder;
@@ -433,19 +496,183 @@ class _ReminderSectionState extends State<_ReminderSection> {
           subtitle: on
               ? '${formatHm(_start)} - ${formatHm(_end)} ${timeZoneLabel(DateTime.now())}, '
                   'setiap $_interval menit saat pasif'
-              : 'Mati. Nyalakan agar diingatkan bergerak saat terlalu lama diam.',
+              : 'Pengingat nonaktif.\nAktifkan untuk mendapatkan pengingat gerak.',
           trailing: Switch(value: on, onChanged: _toggle),
         ),
-        if (on) ...[
-          const SizedBox(height: 16),
-          ReminderConfigEditor(
-            start: _start,
-            end: _end,
-            interval: _interval,
-            onChanged: _onConfigChanged,
+        if (on)
+          Padding(
+            // Sejajar dengan teks judul (lebar IconBadge 40 + jarak 12).
+            padding: const EdgeInsets.only(left: 4, top: 10),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Material(
+                color: AppColors.primary.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(20),
+                child: InkWell(
+                  onTap: _editSchedule,
+                  borderRadius: BorderRadius.circular(20),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 9,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.schedule,
+                          size: 16,
+                          color: AppColors.primary,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Edit waktu pengingat',
+                          style: AppText.body(
+                            13,
+                            weight: FontWeight.w700,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
-        ],
       ],
+    );
+  }
+}
+
+/// Dialog melayang untuk memilih jeda pengingat (menit) dengan roda gulir.
+/// Pilihannya preset; nilai tersimpan di luar daftar tetap ditampilkan.
+class _IntervalPickerDialog extends StatefulWidget {
+  const _IntervalPickerDialog({required this.initial});
+
+  final int initial;
+
+  /// Ganti dengan konstanta di reminder_rules.dart bila sudah ada di sana.
+  static const List<int> presets = [15, 30, 45, 60, 90, 120];
+
+  @override
+  State<_IntervalPickerDialog> createState() => _IntervalPickerDialogState();
+}
+
+class _IntervalPickerDialogState extends State<_IntervalPickerDialog> {
+  static const double _itemExtent = 46;
+
+  /// Satuan yang tampil di samping angka. Ubah ke 'm' bila ingin lebih ringkas.
+  static const String _unit = 'menit';
+
+  late final List<int> _items;
+  late final FixedExtentScrollController _controller;
+  late int _index;
+
+  @override
+  void initState() {
+    super.initState();
+    _items = {..._IntervalPickerDialog.presets, widget.initial}.toList()..sort();
+    _index = _items.indexOf(widget.initial);
+    _controller = FixedExtentScrollController(initialItem: _index);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.white,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 48, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Ingatkan setiap', style: AppText.body(16, weight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text(
+              'Geser untuk memilih jeda saat kamu tidak bergerak',
+              style: AppText.body(12),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: _itemExtent * 3,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  // Pita sorotan untuk item yang terpilih.
+                  Container(
+                    height: _itemExtent,
+                    decoration: BoxDecoration(
+                      color: AppColors.field,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  ListWheelScrollView(
+                    controller: _controller,
+                    itemExtent: _itemExtent,
+                    diameterRatio: 1.8,
+                    physics: const FixedExtentScrollPhysics(),
+                    onSelectedItemChanged: (i) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _index = i);
+                    },
+                    children: [
+                      for (var i = 0; i < _items.length; i++)
+                        Center(
+                          child: Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: '${_items[i]}',
+                                  style: i == _index
+                                      ? AppText.body(22, weight: FontWeight.w800, color: AppColors.primary)
+                                      : AppText.body(17, weight: FontWeight.w500, color: AppColors.muted),
+                                ),
+                                TextSpan(
+                                  text: ' $_unit',
+                                  style: AppText.body(
+                                    14,
+                                    weight: FontWeight.w600,
+                                    color: i == _index ? AppColors.primary : AppColors.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text('Batal', style: AppText.body(14, weight: FontWeight.w600)),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(_items[_index]),
+                  child: Text(
+                    'Simpan',
+                    style: AppText.body(14, weight: FontWeight.w800, color: AppColors.primary),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
