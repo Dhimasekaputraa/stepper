@@ -28,8 +28,8 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   final TextEditingController _nameController = TextEditingController();
   Gender _gender = Gender.male;
   int _age = 20;
-  int _weight = 70;
-  int _height = 170;
+  int _weight = 60;
+  int _height = 160;
 
   // Tahap 2
   int _stepTarget = 10000;
@@ -296,7 +296,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
 
   Widget _buildTargetStep() {
     const options = [
-      _TargetOption(6000, 'Ringan', Icons.accessibility_new),
+      _TargetOption(5000, 'Ringan', Icons.accessibility_new),
       _TargetOption(10000, 'Moderat', Icons.directions_walk),
       _TargetOption(15000, 'Intensif', Icons.directions_run),
     ];
@@ -336,7 +336,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                           ChoiceTile(
                             selected: _stepTarget == options[i].steps,
                             selectedColor: context.colors.mintSoft,
-                            unselectedColor: context.colors.field,
+                            unselectedColor: context.colors.surface,
                             onTap: () =>
                                 setState(() => _stepTarget = options[i].steps),
                             padding: const EdgeInsets.symmetric(vertical: 14),

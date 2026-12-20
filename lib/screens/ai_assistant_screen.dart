@@ -566,7 +566,7 @@ class _ChatBubble extends StatelessWidget {
     final bubble = Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: isUser ? context.colors.bubbleUser : context.colors.mint,
+        color: isUser ? context.colors.primarySoft : context.colors.background,
         borderRadius: BorderRadius.only(
           topLeft: Radius.circular(isUser ? 20 : 6),
           topRight: Radius.circular(isUser ? 6 : 20),

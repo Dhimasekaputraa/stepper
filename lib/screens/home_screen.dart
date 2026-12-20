@@ -169,7 +169,7 @@ class _StepsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return OutlineCard(
-      color: context.colors.primary,
+      color: context.colors.surfaceTint,
       borderColor: context.colors.outline,
       radius: 24,
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
@@ -180,7 +180,7 @@ class _StepsCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Langkah',
-                  style: AppText.body(16, weight: FontWeight.w700, color: context.colors.onPrimary),
+                  style: AppText.body(16, weight: FontWeight.w700, color: context.colors.dark),
                 ),
               ),
               InkResponse(
@@ -190,8 +190,8 @@ class _StepsCard extends StatelessWidget {
                       ? Icons.notifications_active_rounded
                       : Icons.notifications_rounded,
                   color: reminderEnabled
-                      ? context.colors.onPrimary
-                      : context.colors.onPrimary.withValues(alpha: 0.45),
+                      ? context.colors.accent
+                      : context.colors.navInactive,
                   size: 24,
                 ),
               ),
@@ -202,13 +202,7 @@ class _StepsCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: AspectRatio(
               aspectRatio: 1,
-              child: StepRing(
-                steps: steps,
-                target: target,
-                foreground: context.colors.onPrimary,
-                trackColor: context.colors.onPrimary.withValues(alpha: 0.35),
-                activeColor: context.colors.onPrimary,
-              ),
+              child: StepRing(steps: steps, target: target),
             ),
           ),
           const SizedBox(height: 20),
@@ -216,7 +210,7 @@ class _StepsCard extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 12),
             decoration: BoxDecoration(
-              color: Colors.black,
+              color: context.colors.mintSoft,
               borderRadius: BorderRadius.circular(22),
               border: Border.all(color: context.colors.onPrimary),
             ),
@@ -225,7 +219,7 @@ class _StepsCard extends StatelessWidget {
                   ? '${formatInt(remaining)} Langkah Lagi untuk mencapai Target'
                   : 'Target hari ini tercapai!',
               textAlign: TextAlign.center,
-              style: AppText.body(12, weight: FontWeight.w700, color: context.colors.primary),
+              style: AppText.body(12, weight: FontWeight.w700, color: context.colors.dark),
             ),
           ),
         ],
