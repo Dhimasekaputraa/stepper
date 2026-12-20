@@ -233,13 +233,13 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         if (chat.errorText != null)
           Container(
             width: double.infinity,
-            color: const Color(0xFFFDECEA),
+            color: context.colors.dangerSoft,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             child: Text(
               chat.errorText!,
               style: AppText.body(
                 12,
-                color: AppColors.danger,
+                color: context.colors.danger,
                 weight: FontWeight.w600,
               ),
             ),
@@ -296,7 +296,7 @@ class _RelatedQuestions extends StatelessWidget {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.mint,
+                        color: context.colors.mint,
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Text(
@@ -304,7 +304,7 @@ class _RelatedQuestions extends StatelessWidget {
                         style: AppText.body(
                           11,
                           weight: FontWeight.w600,
-                          color: AppColors.dark,
+                          color: context.colors.dark,
                         ),
                       ),
                     ),
@@ -323,7 +323,7 @@ Future<bool?> showAiConsentDialog(BuildContext context) {
   return showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.colors.background,
       title: Text('Izinkan Stevi memakai datamu?', style: AppText.display(22)),
       content: Text(
         'Agar Stevi bisa memberi saran yang sesuai, pesan obrolanmu beserta '
@@ -341,16 +341,16 @@ Future<bool?> showAiConsentDialog(BuildContext context) {
             style: AppText.body(
               14,
               weight: FontWeight.w700,
-              color: AppColors.muted,
+              color: context.colors.muted,
             ),
           ),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
+          style: FilledButton.styleFrom(backgroundColor: context.colors.primary),
           onPressed: () => Navigator.of(context).pop(true),
           child: Text(
             'Setuju',
-            style: AppText.body(14, weight: FontWeight.w700, color: Colors.white),
+            style: AppText.body(14, weight: FontWeight.w700, color: context.colors.onPrimary),
           ),
         ),
       ],
@@ -362,7 +362,7 @@ Future<bool?> showClearChatDialog(BuildContext context) {
   return showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.colors.background,
       title: Text('Hapus riwayat chat?', style: AppText.display(22)),
       content: Text(
         'Semua pesanmu dengan Stevi akan dihapus dari perangkat ini dan '
@@ -378,16 +378,16 @@ Future<bool?> showClearChatDialog(BuildContext context) {
             style: AppText.body(
               14,
               weight: FontWeight.w700,
-              color: AppColors.muted,
+              color: context.colors.muted,
             ),
           ),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+          style: FilledButton.styleFrom(backgroundColor: context.colors.danger),
           onPressed: () => Navigator.of(context).pop(true),
           child: Text(
             'Hapus',
-            style: AppText.body(14, weight: FontWeight.w700, color: Colors.white),
+            style: AppText.body(14, weight: FontWeight.w700, color: context.colors.onDanger),
           ),
         ),
       ],
@@ -423,7 +423,7 @@ class _ChatIntro extends StatelessWidget {
               Expanded(child: Text('Stevi', style: AppText.display(38))),
               PopupMenuButton<String>(
                 tooltip: 'Menu chat',
-                icon: const Icon(Icons.more_vert, color: AppColors.ink),
+                icon: Icon(Icons.more_vert, color: context.colors.ink),
                 onSelected: (_) => onClear(),
                 itemBuilder: (context) => [
                   PopupMenuItem<String>(
@@ -434,7 +434,7 @@ class _ChatIntro extends StatelessWidget {
                         Icon(
                           Icons.delete_outline,
                           size: 20,
-                          color: canClear ? AppColors.danger : AppColors.border,
+                          color: canClear ? context.colors.danger : context.colors.border,
                         ),
                         const SizedBox(width: 10),
                         Text('Hapus riwayat', style: AppText.body(14)),
@@ -453,7 +453,7 @@ class _ChatIntro extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           OutlineCard(
-            borderColor: AppColors.dark,
+            borderColor: context.colors.outline,
             radius: 24,
             padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
             child: Column(
@@ -464,7 +464,7 @@ class _ChatIntro extends StatelessWidget {
                   style: AppText.body(
                     16,
                     weight: FontWeight.w800,
-                    color: AppColors.dark,
+                    color: context.colors.dark,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -483,7 +483,7 @@ class _ChatIntro extends StatelessWidget {
                                 style: AppText.body(
                                   36,
                                   weight: FontWeight.w800,
-                                  color: AppColors.dark,
+                                  color: context.colors.dark,
                                 ),
                               ),
                               TextSpan(
@@ -491,7 +491,7 @@ class _ChatIntro extends StatelessWidget {
                                 style: AppText.body(
                                   17,
                                   weight: FontWeight.w700,
-                                  color: AppColors.muted,
+                                  color: context.colors.muted,
                                 ),
                               ),
                             ],
@@ -506,7 +506,7 @@ class _ChatIntro extends StatelessWidget {
                         vertical: 10,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.mintSoft,
+                        color: context.colors.mintSoft,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
@@ -514,7 +514,7 @@ class _ChatIntro extends StatelessWidget {
                         style: AppText.body(
                           15,
                           weight: FontWeight.w800,
-                          color: AppColors.dark,
+                          color: context.colors.dark,
                         ),
                       ),
                     ),
@@ -540,13 +540,13 @@ class _Avatar extends StatelessWidget {
       width: 36,
       height: 36,
       decoration: BoxDecoration(
-        color: isUser ? const Color(0xFFE2E2E2) : AppColors.mint,
+        color: isUser ? context.colors.bubbleUser : context.colors.mint,
         shape: BoxShape.circle,
       ),
       child: Icon(
         isUser ? Icons.person_rounded : Icons.auto_awesome,
         size: 18,
-        color: isUser ? AppColors.muted : AppColors.dark,
+        color: isUser ? context.colors.muted : context.colors.dark,
       ),
     );
   }
@@ -566,7 +566,7 @@ class _ChatBubble extends StatelessWidget {
     final bubble = Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: isUser ? const Color(0xFFE6E6E6) : AppColors.mint,
+        color: isUser ? context.colors.bubbleUser : context.colors.mint,
         borderRadius: BorderRadius.only(
           topLeft: Radius.circular(isUser ? 20 : 6),
           topRight: Radius.circular(isUser ? 6 : 20),
@@ -580,13 +580,14 @@ class _ChatBubble extends StatelessWidget {
               data: message.content,
               selectable: true,
               styleSheet: MarkdownStyleSheet(
-                p: AppText.body(13, height: 1.45),
+                p: AppText.body(13, height: 1.45, color: context.colors.ink),
                 strong: AppText.body(
                   13,
                   weight: FontWeight.w800,
                   height: 1.45,
+                  color: context.colors.ink,
                 ),
-                listBullet: AppText.body(13, color: AppColors.dark),
+                listBullet: AppText.body(13, color: context.colors.dark),
                 blockSpacing: 8,
               ),
             ),
@@ -610,14 +611,14 @@ class _ChatBubble extends StatelessWidget {
               style: AppText.body(
                 11,
                 weight: FontWeight.w700,
-                color: AppColors.danger,
+                color: context.colors.danger,
               ),
             ),
           )
         else
           Text(
             '${formatClock(time)} ${timeZoneLabel(time)}',
-            style: AppText.body(11, color: AppColors.ink),
+            style: AppText.body(11, color: context.colors.ink),
           ),
       ],
     );
@@ -688,10 +689,10 @@ class _TargetProposalCard extends StatelessWidget {
       case ProposalStatus.applied:
         footer = Row(
           children: [
-            const Icon(
+            Icon(
               Icons.check_circle_rounded,
               size: 18,
-              color: AppColors.primary,
+              color: context.colors.accent,
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -700,7 +701,7 @@ class _TargetProposalCard extends StatelessWidget {
                 style: AppText.body(
                   12,
                   weight: FontWeight.w700,
-                  color: AppColors.dark,
+                  color: context.colors.dark,
                 ),
               ),
             ),
@@ -709,30 +710,30 @@ class _TargetProposalCard extends StatelessWidget {
       case ProposalStatus.dismissed:
         footer = Text(
           'Usulan tidak diterapkan. Targetmu tetap $from langkah.',
-          style: AppText.body(12, weight: FontWeight.w600, color: AppColors.muted),
+          style: AppText.body(12, weight: FontWeight.w600, color: context.colors.muted),
         );
     }
 
     final card = Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surfaceTint,
+        color: context.colors.surfaceTint,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.primarySoft),
+        border: Border.all(color: context.colors.primarySoft),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.flag_rounded, size: 18, color: AppColors.primary),
+              Icon(Icons.flag_rounded, size: 18, color: context.colors.accent),
               const SizedBox(width: 8),
               Text(
                 'Usulan target baru',
                 style: AppText.body(
                   13,
                   weight: FontWeight.w800,
-                  color: AppColors.dark,
+                  color: context.colors.dark,
                 ),
               ),
             ],
@@ -746,14 +747,14 @@ class _TargetProposalCard extends StatelessWidget {
                 style: AppText.body(
                   15,
                   weight: FontWeight.w600,
-                  color: AppColors.muted,
+                  color: context.colors.muted,
                 ),
               ),
               const SizedBox(width: 8),
-              const Icon(
+              Icon(
                 Icons.arrow_forward_rounded,
                 size: 16,
-                color: AppColors.muted,
+                color: context.colors.muted,
               ),
               const SizedBox(width: 8),
               Text(
@@ -761,13 +762,13 @@ class _TargetProposalCard extends StatelessWidget {
                 style: AppText.body(
                   22,
                   weight: FontWeight.w800,
-                  color: AppColors.dark,
+                  color: context.colors.dark,
                 ),
               ),
               const SizedBox(width: 6),
               Text(
                 'langkah/hari',
-                style: AppText.body(12, color: AppColors.muted),
+                style: AppText.body(12, color: context.colors.muted),
               ),
             ],
           ),
@@ -810,18 +811,18 @@ class _TypingBubble extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
             decoration: BoxDecoration(
-              color: AppColors.mint,
+              color: context.colors.mint,
               borderRadius: BorderRadius.circular(20),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const SizedBox(
+                SizedBox(
                   width: 14,
                   height: 14,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: AppColors.dark,
+                    color: context.colors.dark,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -873,9 +874,9 @@ class _InputBar extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(30),
               border: Border.all(
-                color: listening ? AppColors.primary : AppColors.dark,
+                color: listening ? context.colors.accent : context.colors.outline,
               ),
-              color: Colors.white,
+              color: context.colors.surface,
             ),
             child: Row(
               children: [
@@ -892,8 +893,8 @@ class _InputBar extends StatelessWidget {
                             style: AppText.body(
                               14,
                               color: liveTranscript.isNotEmpty
-                                  ? AppColors.ink
-                                  : AppColors.muted,
+                                  ? context.colors.ink
+                                  : context.colors.muted,
                             ),
                           ),
                         )
@@ -907,7 +908,7 @@ class _InputBar extends StatelessWidget {
                           style: AppText.body(14),
                           decoration: InputDecoration(
                             hintText: 'Tanyakan ke Stevi...',
-                            hintStyle: AppText.body(14, color: AppColors.muted),
+                            hintStyle: AppText.body(14, color: context.colors.muted),
                             border: InputBorder.none,
                             isDense: true,
                             contentPadding: const EdgeInsets.symmetric(
@@ -922,7 +923,7 @@ class _InputBar extends StatelessWidget {
                       : 'Input suara',
                   icon: Icon(
                     listening ? Icons.stop_rounded : Icons.mic_none_rounded,
-                    color: listening ? AppColors.danger : AppColors.muted,
+                    color: listening ? context.colors.danger : context.colors.muted,
                   ),
                   onPressed: sending ? null : onMicTap,
                 ),
@@ -932,18 +933,18 @@ class _InputBar extends StatelessWidget {
                     final canSend =
                         !sending && !listening && value.text.trim().isNotEmpty;
                     return Material(
-                      color: canSend ? AppColors.primary : AppColors.border,
+                      color: canSend ? context.colors.primary : context.colors.border,
                       shape: const CircleBorder(),
                       child: InkWell(
                         customBorder: const CircleBorder(),
                         onTap: canSend
                             ? () => onSubmit(controller.text)
                             : null,
-                        child: const Padding(
+                        child: Padding(
                           padding: EdgeInsets.all(9),
                           child: Icon(
                             Icons.arrow_upward_rounded,
-                            color: Colors.white,
+                            color: context.colors.onPrimary,
                             size: 22,
                           ),
                         ),

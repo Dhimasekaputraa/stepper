@@ -74,6 +74,7 @@ class _WeekChartState extends State<WeekChart> {
                   average: widget.average.toDouble(),
                   ceiling: _ceiling.toDouble(),
                   selectedIndex: _selected,
+                  palette: context.colors,
                 ),
               ),
             ),
@@ -93,8 +94,8 @@ class _WeekChartState extends State<WeekChart> {
                           ? FontWeight.w800
                           : FontWeight.w500,
                       color: sameDay(d.date, today)
-                          ? AppColors.primary
-                          : AppColors.ink,
+                          ? context.colors.accent
+                          : context.colors.ink,
                     ),
                   ),
                 ),
@@ -113,6 +114,7 @@ class _BarsPainter extends CustomPainter {
     required this.average,
     required this.ceiling,
     required this.selectedIndex,
+    required this.palette,
   });
 
   final List<double> values;
@@ -120,6 +122,7 @@ class _BarsPainter extends CustomPainter {
   final double average;
   final double ceiling;
   final int? selectedIndex;
+  final AppPalette palette;
 
   /// Ruang kosong di atas area batang untuk gelembung angka, dipesan selalu
   /// agar tinggi batang tidak melompat saat pilihan berubah.
@@ -156,8 +159,8 @@ class _BarsPainter extends CustomPainter {
       final isSelected = i == selectedIndex;
       final barPaint = Paint()
         ..color = hasSelection && !isSelected
-            ? AppColors.primary.withValues(alpha: 0.4)
-            : AppColors.primary;
+            ? palette.accent.withValues(alpha: 0.4)
+            : palette.accent;
 
       final left = i * slot + (slot - barWidth) / 2;
       canvas.drawRRect(
@@ -175,7 +178,7 @@ class _BarsPainter extends CustomPainter {
       Offset(0, size.height),
       Offset(size.width, size.height),
       Paint()
-        ..color = AppColors.ink.withValues(alpha: 0.35)
+        ..color = palette.ink.withValues(alpha: 0.35)
         ..strokeWidth = 1,
     );
 
@@ -183,7 +186,7 @@ class _BarsPainter extends CustomPainter {
     if (average > 0) {
       final y = size.height - average / maxValue * plotHeight;
       final dash = Paint()
-        ..color = AppColors.ink
+        ..color = palette.ink
         ..strokeWidth = 1;
       var x = 0.0;
       while (x < size.width) {
@@ -210,7 +213,7 @@ class _BarsPainter extends CustomPainter {
     final tp = TextPainter(
       text: TextSpan(
         text: text,
-        style: AppText.body(12, weight: FontWeight.w700, color: Colors.white),
+        style: AppText.body(12, weight: FontWeight.w700, color: palette.background),
       ),
       textDirection: TextDirection.ltr,
       maxLines: 1,
@@ -233,7 +236,7 @@ class _BarsPainter extends CustomPainter {
         Rect.fromLTWH(left, top, w, h),
         const Radius.circular(6),
       ),
-      Paint()..color = AppColors.ink,
+      Paint()..color = palette.ink,
     );
     tp.paint(canvas, Offset(left + padX, top + padY));
   }
@@ -243,5 +246,6 @@ class _BarsPainter extends CustomPainter {
       old.average != average ||
       old.ceiling != ceiling ||
       old.selectedIndex != selectedIndex ||
+      old.palette != palette ||
       old.values.toString() != values.toString();
 }

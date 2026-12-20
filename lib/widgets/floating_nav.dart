@@ -40,9 +40,9 @@ class FloatingNavBar extends StatelessWidget {
       height: kFloatingNavHeight,
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(kFloatingNavHeight / 2),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.7)),
+        border: Border.all(color: context.colors.outline, width: 1.5),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.12),
@@ -80,7 +80,7 @@ class _NavButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AppColors.dark : const Color(0xFF7A7A7A);
+    final color = selected ? context.colors.onPrimary : context.colors.navInactive;
     final radius = BorderRadius.circular(28);
 
     return Semantics(
@@ -91,7 +91,7 @@ class _NavButton extends StatelessWidget {
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOut,
         decoration: BoxDecoration(
-          color: selected ? AppColors.mint : Colors.transparent,
+          color: selected ? context.colors.primary : Colors.transparent,
           borderRadius: radius,
         ),
         child: Material(

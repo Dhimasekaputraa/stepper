@@ -158,10 +158,10 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                 style: AppText.body(17, weight: FontWeight.w600),
                 decoration: InputDecoration(
                   hintText: 'Nama panggilanmu',
-                  hintStyle: AppText.body(16, color: AppColors.muted),
+                  hintStyle: AppText.body(16, color: context.colors.muted),
                   counterText: '',
                   filled: true,
-                  fillColor: AppColors.field,
+                  fillColor: context.colors.field,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 14,
@@ -203,7 +203,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                     const SizedBox(height: 6),
                     Text(
                       '$_age Tahun',
-                      style: AppText.body(24, weight: FontWeight.w800, color: AppColors.primary),
+                      style: AppText.body(24, weight: FontWeight.w800, color: context.colors.accent),
                     ),
                   ],
                 ),
@@ -258,9 +258,9 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 2),
-              child: Icon(Icons.lock, size: 16, color: AppColors.muted),
+              child: Icon(Icons.lock, size: 16, color: context.colors.muted),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -268,7 +268,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                 'Data ini hanya digunakan untuk kalibrasi algoritma langkah dan '
                 'perhitungan kalori harianmu. Stepper menjunjung privasi lokal '
                 'di perangkatmu.',
-                style: AppText.body(11, color: AppColors.muted, height: 1.5),
+                style: AppText.body(11, color: context.colors.muted, height: 1.5),
               ),
             ),
           ],
@@ -335,8 +335,8 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                         children: [
                           ChoiceTile(
                             selected: _stepTarget == options[i].steps,
-                            selectedColor: AppColors.mintSoft,
-                            unselectedColor: AppColors.field,
+                            selectedColor: context.colors.mintSoft,
+                            unselectedColor: context.colors.field,
                             onTap: () =>
                                 setState(() => _stepTarget = options[i].steps),
                             padding: const EdgeInsets.symmetric(vertical: 14),
@@ -453,7 +453,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
               Text(
                 'Diingatkan bergerak bila kamu pasif terlalu lama. '
                 'Bisa diubah nanti di Profil.',
-                style: AppText.body(12, color: AppColors.muted, height: 1.4),
+                style: AppText.body(12, color: context.colors.muted, height: 1.4),
               ),
               if (_reminderOn) ...[
                 const SizedBox(height: 16),
@@ -514,7 +514,7 @@ class _ProgressHeader extends StatelessWidget {
           child: Container(
             height: 6,
             decoration: BoxDecoration(
-              color: active ? AppColors.primary : AppColors.border,
+              color: active ? context.colors.accent : context.colors.border,
               borderRadius: BorderRadius.circular(3),
             ),
           ),
@@ -533,7 +533,7 @@ class _ProgressHeader extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           step == 0 ? 'Profil Pengguna' : 'Target Harian',
-          style: AppText.body(12, weight: FontWeight.w600, color: AppColors.primary),
+          style: AppText.body(12, weight: FontWeight.w600, color: context.colors.accent),
         ),
       ],
     );
@@ -551,7 +551,7 @@ class _ArrowButton extends StatelessWidget {
     return InkResponse(
       onTap: onTap,
       radius: 22,
-      child: Icon(icon, size: 30, color: AppColors.muted),
+      child: Icon(icon, size: 30, color: context.colors.muted),
     );
   }
 }
@@ -575,7 +575,7 @@ class _MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const valueColor = Color(0xFF444444);
+    final valueColor = context.colors.ink.withValues(alpha: 0.8);
     return OutlineCard(
       radius: 20,
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),

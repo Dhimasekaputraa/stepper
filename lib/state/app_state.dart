@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart' show ThemeMode;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/app_config.dart';
 import '../core/formatters.dart';
@@ -60,13 +62,44 @@ class AppState extends ChangeNotifier {
 
   int tabIndex = 0;
 
+  /// Pilihan tema pengguna (Sistem/Terang/Gelap). Disimpan terpisah dari
+  /// database di SharedPreferences, jadi tidak perlu migrasi skema.
+  ThemeMode themeMode = ThemeMode.system;
+  static const String _themeModeKey = 'theme_mode';
+
   static Future<AppState> create() async {
     final state = AppState._(await AppDatabase.open());
     await state.load();
     return state;
   }
 
+  Future<void> _loadThemeMode() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_themeModeKey);
+      themeMode = ThemeMode.values.firstWhere(
+        (m) => m.name == saved,
+        orElse: () => ThemeMode.system,
+      );
+    } catch (e) {
+      debugPrint('Gagal membaca pilihan tema: $e');
+    }
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    if (mode == themeMode) return;
+    themeMode = mode;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_themeModeKey, mode.name);
+    } catch (e) {
+      debugPrint('Gagal menyimpan pilihan tema: $e');
+    }
+  }
+
   Future<void> load() async {
+    await _loadThemeMode();
     profile = await profiles.getProfile();
     if (profile != null) {
       settings = await profiles.getSettings();

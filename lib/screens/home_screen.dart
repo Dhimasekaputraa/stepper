@@ -42,7 +42,7 @@ class HomeScreen extends StatelessWidget {
           floatingNavInset(context) - 12,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        backgroundColor: AppColors.primary,
+        backgroundColor: context.colors.primary,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
         ),
@@ -52,13 +52,13 @@ class HomeScreen extends StatelessWidget {
           style: AppText.body(
             12,
             weight: FontWeight.w600,
-            color: Colors.white,
+            color: context.colors.onPrimary,
           ),
         ),
         action: isEnabledNow
             ? SnackBarAction(
                 label: 'Profil',
-                textColor: Colors.white,
+                textColor: context.colors.onPrimary,
                 onPressed: () {
                   messenger.hideCurrentSnackBar();
                   app.setTab(2);
@@ -169,8 +169,8 @@ class _StepsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return OutlineCard(
-      color: AppColors.surfaceTint,
-      borderColor: AppColors.dark,
+      color: context.colors.primary,
+      borderColor: context.colors.outline,
       radius: 24,
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
       child: Column(
@@ -180,7 +180,7 @@ class _StepsCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Langkah',
-                  style: AppText.body(16, weight: FontWeight.w700, color: AppColors.dark),
+                  style: AppText.body(16, weight: FontWeight.w700, color: context.colors.onPrimary),
                 ),
               ),
               InkResponse(
@@ -189,7 +189,9 @@ class _StepsCard extends StatelessWidget {
                   reminderEnabled
                       ? Icons.notifications_active_rounded
                       : Icons.notifications_rounded,
-                  color: reminderEnabled ? AppColors.primary : const Color(0xFF7A7A7A),
+                  color: reminderEnabled
+                      ? context.colors.onPrimary
+                      : context.colors.onPrimary.withValues(alpha: 0.45),
                   size: 24,
                 ),
               ),
@@ -200,23 +202,30 @@ class _StepsCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: AspectRatio(
               aspectRatio: 1,
-              child: StepRing(steps: steps, target: target),
+              child: StepRing(
+                steps: steps,
+                target: target,
+                foreground: context.colors.onPrimary,
+                trackColor: context.colors.onPrimary.withValues(alpha: 0.35),
+                activeColor: context.colors.onPrimary,
+              ),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 20),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 12),
             decoration: BoxDecoration(
+              color: Colors.black,
               borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: AppColors.dark),
+              border: Border.all(color: context.colors.onPrimary),
             ),
             child: Text(
               remaining > 0
                   ? '${formatInt(remaining)} Langkah Lagi untuk mencapai Target'
                   : 'Target hari ini tercapai!',
               textAlign: TextAlign.center,
-              style: AppText.body(12, weight: FontWeight.w700, color: AppColors.dark),
+              style: AppText.body(12, weight: FontWeight.w700, color: context.colors.primary),
             ),
           ),
         ],
@@ -239,8 +248,8 @@ class _MetricTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return OutlineCard(
-      color: AppColors.surfaceTint,
-      borderColor: AppColors.ink,
+      color: context.colors.surfaceTint,
+      borderColor: context.colors.outline,
       radius: 22,
       padding: const EdgeInsets.fromLTRB(18, 16, 16, 18),
       child: Column(
@@ -248,7 +257,7 @@ class _MetricTile extends StatelessWidget {
         children: [
           Text(
             title,
-            style: AppText.body(16, weight: FontWeight.w700, color: AppColors.dark),
+            style: AppText.body(16, weight: FontWeight.w700, color: context.colors.dark),
           ),
           const SizedBox(height: 6),
           FittedBox(
@@ -259,11 +268,11 @@ class _MetricTile extends StatelessWidget {
                 children: [
                   TextSpan(
                     text: value,
-                    style: AppText.body(44, weight: FontWeight.w800, color: AppColors.primary),
+                    style: AppText.body(44, weight: FontWeight.w800, color: context.colors.accent),
                   ),
                   TextSpan(
                     text: ' $unit',
-                    style: AppText.body(18, weight: FontWeight.w600, color: AppColors.primary),
+                    style: AppText.body(18, weight: FontWeight.w600, color: context.colors.accent),
                   ),
                 ],
               ),
@@ -283,8 +292,8 @@ class _WeekCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return OutlineCard(
-      color: AppColors.surfaceTint,
-      borderColor: AppColors.ink,
+      color: context.colors.surfaceTint,
+      borderColor: context.colors.outline,
       radius: 22,
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
       child: Column(
@@ -292,7 +301,7 @@ class _WeekCard extends StatelessWidget {
         children: [
           Text(
             'Aktivitas 7 Hari Terakhir',
-            style: AppText.body(20, weight: FontWeight.w800, color: AppColors.dark),
+            style: AppText.body(20, weight: FontWeight.w800, color: context.colors.dark),
           ),
           const SizedBox(height: 6),
           Text(
@@ -325,8 +334,8 @@ class _SummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return OutlineCard(
-      color: AppColors.mintSoft,
-      borderColor: AppColors.dark,
+      color: context.colors.mintSoft,
+      borderColor: context.colors.outline,
       radius: 22,
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
       child: Column(
@@ -334,7 +343,7 @@ class _SummaryCard extends StatelessWidget {
         children: [
           Text(
             'Ringkasan',
-            style: AppText.body(17, weight: FontWeight.w800, color: AppColors.dark),
+            style: AppText.body(17, weight: FontWeight.w800, color: context.colors.dark),
           ),
           const SizedBox(height: 8),
           Text(

@@ -12,7 +12,7 @@ Future<void> showEditBioSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: context.colors.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
@@ -89,7 +89,7 @@ class _EditBioSheetState extends State<_EditBioSheet> {
   InputDecoration _decoration(String? error) => InputDecoration(
         errorText: error,
         filled: true,
-        fillColor: AppColors.chip,
+        fillColor: context.colors.chip,
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         border: OutlineInputBorder(

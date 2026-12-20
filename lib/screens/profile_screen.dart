@@ -86,7 +86,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 decoration: InputDecoration(
                   counterText: '',
                   filled: true,
-                  fillColor: AppColors.field,
+                  fillColor: context.colors.field,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -105,7 +105,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       padding: const EdgeInsets.all(4),
                       child: Text(
                         'Edit',
-                        style: AppText.body(12, weight: FontWeight.w600, color: AppColors.primary),
+                        style: AppText.body(12, weight: FontWeight.w600, color: context.colors.accent),
                       ),
                     ),
                   ),
@@ -141,7 +141,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 14),
               Row(
                 children: [
-                  const Icon(Icons.directions_run, color: AppColors.dark, size: 26),
+                  Icon(Icons.directions_run, color: context.colors.accent, size: 26),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text('Target Harian', style: AppText.body(13, weight: FontWeight.w700)),
@@ -151,7 +151,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       children: [
                         TextSpan(
                           text: formatInt(targetInt),
-                          style: AppText.body(20, weight: FontWeight.w800, color: AppColors.primary),
+                          style: AppText.body(20, weight: FontWeight.w800, color: context.colors.accent),
                         ),
                         TextSpan(text: ' langkah', style: AppText.body(14)),
                       ],
@@ -177,9 +177,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(formatInt(Limits.stepTargetMin), style: AppText.body(12, weight: FontWeight.w700, color: AppColors.muted)),
-                  Text(formatInt(targetInt), style: AppText.body(18, weight: FontWeight.w800, color: AppColors.primary)),
-                  Text(formatInt(Limits.stepTargetMax), style: AppText.body(12, weight: FontWeight.w700, color: AppColors.muted)),
+                  Text(formatInt(Limits.stepTargetMin), style: AppText.body(12, weight: FontWeight.w700, color: context.colors.muted)),
+                  Text(formatInt(targetInt), style: AppText.body(18, weight: FontWeight.w800, color: context.colors.accent)),
+                  Text(formatInt(Limits.stepTargetMax), style: AppText.body(12, weight: FontWeight.w700, color: context.colors.muted)),
                 ],
               ),
               Align(
@@ -188,7 +188,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   onTap: () => _showPresets(context, app),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text('Preset target', style: AppText.body(12, weight: FontWeight.w600, color: AppColors.primary)),
+                    child: Text('Preset target', style: AppText.body(12, weight: FontWeight.w600, color: context.colors.accent)),
                   ),
                 ),
               ),
@@ -218,6 +218,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 18),
               const _ReminderSection(),
+              const SizedBox(height: 26),
+              Text('Tampilan', style: AppText.display(26)),
+              const SizedBox(height: 14),
+              const _ThemeModePicker(),
             ],
           ),
         ),
@@ -235,7 +239,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ];
     return showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: context.colors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -255,9 +259,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     '${formatInt(preset.$1)} langkah',
                     style: AppText.body(15, weight: FontWeight.w700),
                   ),
-                  subtitle: Text(preset.$2, style: AppText.body(12)),
+                  subtitle: Text(
+                    preset.$2,
+                    style: AppText.body(12, color: sheetContext.colors.ink),
+                  ),
                   trailing: app.profile?.dailyStepTarget == preset.$1
-                      ? const Icon(Icons.check_circle, color: AppColors.primary)
+                      ? Icon(Icons.check_circle, color: context.colors.accent)
                       : null,
                   onTap: () async {
                     Navigator.of(sheetContext).pop();
@@ -429,11 +436,6 @@ class _ReminderSectionState extends State<_ReminderSection> {
     return TimeOfDay(hour: h.clamp(0, 23), minute: m.clamp(0, 59));
   }
 
-  // Format penyimpanan diasumsikan "HH:mm". Sesuaikan bila aplikasi Anda
-  // memakai format lain pada ReminderConfig.activeStart/activeEnd.
-  static String _formatHm24(TimeOfDay t) =>
-      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-
   Future<String?> _pickTime(String help, String current) async {
     final picked = await showTimePicker(
       context: context,
@@ -446,7 +448,7 @@ class _ReminderSectionState extends State<_ReminderSection> {
         child: child!,
       ),
     );
-    return picked == null ? null : _formatHm24(picked);
+    return picked == null ? null : hmFromParts(picked.hour, picked.minute);
   }
 
   bool _isValid(String start, String end, int interval) {
@@ -486,6 +488,7 @@ class _ReminderSectionState extends State<_ReminderSection> {
   Widget build(BuildContext context) {
     final reminder = context.watch<AppState>().reminder;
     final on = reminder.reminderEnabled;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -496,17 +499,28 @@ class _ReminderSectionState extends State<_ReminderSection> {
           subtitle: on
               ? '${formatHm(_start)} - ${formatHm(_end)} ${timeZoneLabel(DateTime.now())}, '
                   'setiap $_interval menit saat pasif'
-              : 'Pengingat nonaktif.\nAktifkan untuk mendapatkan pengingat gerak.',
-          trailing: Switch(value: on, onChanged: _toggle),
+              : 'Pengingat Nonaktif. Aktifkan untuk mendapat pengingat gerak',
+          trailing: Switch(
+            value: on,
+            onChanged: _toggle,
+            thumbColor: WidgetStateProperty.resolveWith((states) {
+              if (!states.contains(WidgetState.selected)) return null;
+              return isDark ? Colors.black : Colors.white;
+            }),
+            trackColor: WidgetStateProperty.resolveWith((states) {
+              if (!states.contains(WidgetState.selected)) return null;
+              return isDark ? context.colors.accent : context.colors.accent;
+            }),
+          ),
         ),
         if (on)
           Padding(
             // Sejajar dengan teks judul (lebar IconBadge 40 + jarak 12).
-            padding: const EdgeInsets.only(left: 4, top: 10),
+            padding: const EdgeInsets.only(left: 52, top: 10),
             child: Align(
               alignment: Alignment.centerLeft,
               child: Material(
-                color: AppColors.primary.withValues(alpha: 0.12),
+                color: context.colors.mint,
                 borderRadius: BorderRadius.circular(20),
                 child: InkWell(
                   onTap: _editSchedule,
@@ -519,10 +533,10 @@ class _ReminderSectionState extends State<_ReminderSection> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.schedule,
                           size: 16,
-                          color: AppColors.primary,
+                          color: context.colors.accent,
                         ),
                         const SizedBox(width: 6),
                         Text(
@@ -530,7 +544,7 @@ class _ReminderSectionState extends State<_ReminderSection> {
                           style: AppText.body(
                             13,
                             weight: FontWeight.w700,
-                            color: AppColors.primary,
+                            color: context.colors.accent,
                           ),
                         ),
                       ],
@@ -552,9 +566,6 @@ class _IntervalPickerDialog extends StatefulWidget {
 
   final int initial;
 
-  /// Ganti dengan konstanta di reminder_rules.dart bila sudah ada di sana.
-  static const List<int> presets = [15, 30, 45, 60, 90, 120];
-
   @override
   State<_IntervalPickerDialog> createState() => _IntervalPickerDialogState();
 }
@@ -572,7 +583,7 @@ class _IntervalPickerDialogState extends State<_IntervalPickerDialog> {
   @override
   void initState() {
     super.initState();
-    _items = {..._IntervalPickerDialog.presets, widget.initial}.toList()..sort();
+    _items = {...kReminderIntervals, widget.initial}.toList()..sort();
     _index = _items.indexOf(widget.initial);
     _controller = FixedExtentScrollController(initialItem: _index);
   }
@@ -586,7 +597,7 @@ class _IntervalPickerDialogState extends State<_IntervalPickerDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: Colors.white,
+      backgroundColor: context.colors.surface,
       insetPadding: const EdgeInsets.symmetric(horizontal: 48, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       child: Padding(
@@ -611,7 +622,7 @@ class _IntervalPickerDialogState extends State<_IntervalPickerDialog> {
                   Container(
                     height: _itemExtent,
                     decoration: BoxDecoration(
-                      color: AppColors.field,
+                      color: context.colors.field,
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
@@ -633,15 +644,15 @@ class _IntervalPickerDialogState extends State<_IntervalPickerDialog> {
                                 TextSpan(
                                   text: '${_items[i]}',
                                   style: i == _index
-                                      ? AppText.body(22, weight: FontWeight.w800, color: AppColors.primary)
-                                      : AppText.body(17, weight: FontWeight.w500, color: AppColors.muted),
+                                      ? AppText.body(22, weight: FontWeight.w800, color: context.colors.accent)
+                                      : AppText.body(17, weight: FontWeight.w500, color: context.colors.muted),
                                 ),
                                 TextSpan(
                                   text: ' $_unit',
                                   style: AppText.body(
                                     14,
                                     weight: FontWeight.w600,
-                                    color: i == _index ? AppColors.primary : AppColors.muted,
+                                    color: i == _index ? context.colors.accent : context.colors.muted,
                                   ),
                                 ),
                               ],
@@ -665,7 +676,7 @@ class _IntervalPickerDialogState extends State<_IntervalPickerDialog> {
                   onPressed: () => Navigator.of(context).pop(_items[_index]),
                   child: Text(
                     'Simpan',
-                    style: AppText.body(14, weight: FontWeight.w800, color: AppColors.primary),
+                    style: AppText.body(14, weight: FontWeight.w800, color: context.colors.accent),
                   ),
                 ),
               ],
@@ -673,6 +684,54 @@ class _IntervalPickerDialogState extends State<_IntervalPickerDialog> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Pilihan tema: Sistem / Terang / Gelap. Disimpan di AppState dan langsung
+/// berlaku ke seluruh aplikasi.
+class _ThemeModePicker extends StatelessWidget {
+  const _ThemeModePicker();
+
+  @override
+  Widget build(BuildContext context) {
+    final mode = context.select<AppState, ThemeMode>((s) => s.themeMode);
+    final app = context.read<AppState>();
+
+    Widget tile(ThemeMode value, IconData icon, String label) {
+      final selected = mode == value;
+      return Expanded(
+        child: ChoiceTile(
+          selected: selected,
+          onTap: () => app.setThemeMode(value),
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 28, color: context.colors.ink),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: AppText.body(
+                  13,
+                  weight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? context.colors.dark : context.colors.muted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        tile(ThemeMode.system, Icons.brightness_auto_outlined, 'Sistem'),
+        const SizedBox(width: 12),
+        tile(ThemeMode.light, Icons.light_mode_outlined, 'Terang'),
+        const SizedBox(width: 12),
+        tile(ThemeMode.dark, Icons.dark_mode_outlined, 'Gelap'),
+      ],
     );
   }
 }

@@ -94,8 +94,8 @@ class ReminderConfigEditor extends StatelessWidget {
             for (final m in kReminderIntervals)
               ChoiceTile(
                 selected: m == interval,
-                selectedColor: AppColors.mintSoft,
-                unselectedColor: AppColors.field,
+                selectedColor: context.colors.mintSoft,
+                unselectedColor: context.colors.field,
                 padding:
                     const EdgeInsets.symmetric(vertical: 15, horizontal: 14),
                 onTap: () => onChanged(interval: m),
@@ -123,13 +123,13 @@ class ReminderConfigEditor extends StatelessWidget {
         if (warning != null)
           Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: Text(warning, style: AppText.body(12, color: AppColors.muted)),
+            child: Text(warning, style: AppText.body(12, color: context.colors.muted)),
           ),
         const SizedBox(height: 10),
         Text(
           'Pengingat hanya muncul bila kamu tidak bergerak selama waktu ini. '
           'Langkah tetap dihitung seharian.',
-          style: AppText.body(11, color: AppColors.muted, height: 1.4),
+          style: AppText.body(11, color: context.colors.muted, height: 1.4),
         ),
       ],
     );
@@ -150,7 +150,7 @@ class _TimeField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.field,
+      color: context.colors.field,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -160,7 +160,7 @@ class _TimeField extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label, style: AppText.body(11, color: AppColors.muted)),
+              Text(label, style: AppText.body(11, color: context.colors.muted)),
               const SizedBox(height: 2),
               Text(
                 formatHm(value),

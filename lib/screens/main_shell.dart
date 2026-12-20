@@ -33,7 +33,7 @@ class _MainShellState extends State<MainShell> {
     final keyboardOpen = bottomInset > 0;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.colors.background,
       resizeToAvoidBottomInset: false,
       body: Stack(
         children: [

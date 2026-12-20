@@ -14,8 +14,8 @@ class AppHeader extends StatelessWidget {
       (s) => s.profile?.nickname ?? 'Stepper',
     );
     return Container(
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.ink, width: 1)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.colors.outline, width: 1)),
       ),
       child: SafeArea(
         bottom: false,
@@ -34,12 +34,12 @@ class AppHeader extends StatelessWidget {
               InkWell(
                 customBorder: const CircleBorder(),
                 onTap: () => context.read<AppState>().setTab(2),
-                child: const Padding(
+                child: Padding(
                   padding: EdgeInsets.all(2),
                   child: Icon(
                     Icons.account_circle_outlined,
                     size: 38,
-                    color: AppColors.ink,
+                    color: context.colors.ink,
                   ),
                 ),
               ),
@@ -80,10 +80,10 @@ class PillButton extends StatelessWidget {
       child: FilledButton(
         onPressed: onPressed,
         style: FilledButton.styleFrom(
-          backgroundColor: secondary ? AppColors.border : AppColors.primary,
-          foregroundColor: secondary ? AppColors.ink : Colors.white,
-          disabledBackgroundColor: AppColors.border,
-          disabledForegroundColor: AppColors.muted,
+          backgroundColor: secondary ? context.colors.border : context.colors.primary,
+          foregroundColor: secondary ? context.colors.ink : context.colors.onPrimary,
+          disabledBackgroundColor: context.colors.border,
+          disabledForegroundColor: context.colors.muted,
           padding: const EdgeInsets.symmetric(horizontal: 28),
           shape: const StadiumBorder(),
           textStyle: AppText.body(15, weight: FontWeight.w700),
@@ -120,11 +120,11 @@ class IconBadge extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: const BoxDecoration(
-        color: AppColors.mintSoft,
+      decoration: BoxDecoration(
+        color: context.colors.mintSoft,
         shape: BoxShape.circle,
       ),
-      child: Icon(icon, size: size * 0.5, color: AppColors.primary),
+      child: Icon(icon, size: size * 0.5, color: context.colors.accent),
     );
   }
 }
@@ -135,15 +135,15 @@ class OutlineCard extends StatelessWidget {
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(16),
-    this.color = Colors.white,
-    this.borderColor = AppColors.border,
+    this.color,
+    this.borderColor,
     this.radius = 20,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
-  final Color color;
-  final Color borderColor;
+  final Color? color;
+  final Color? borderColor;
   final double radius;
 
   @override
@@ -151,9 +151,9 @@ class OutlineCard extends StatelessWidget {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: color,
+        color: color ?? context.colors.surface,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: borderColor),
+        border: Border.all(color: borderColor ?? context.colors.border),
       ),
       child: child,
     );
@@ -167,23 +167,25 @@ class ChoiceTile extends StatelessWidget {
     required this.selected,
     required this.onTap,
     required this.child,
-    this.selectedColor = AppColors.mint,
-    this.unselectedColor = AppColors.chip,
+    this.selectedColor,
+    this.unselectedColor,
     this.padding = const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
   });
 
   final bool selected;
   final VoidCallback onTap;
   final Widget child;
-  final Color selectedColor;
-  final Color unselectedColor;
+  final Color? selectedColor;
+  final Color? unselectedColor;
   final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
     final shape = BorderRadius.circular(14);
     return Material(
-      color: selected ? selectedColor : unselectedColor,
+      color: selected
+          ? (selectedColor ?? context.colors.mint)
+          : (unselectedColor ?? context.colors.chip),
       borderRadius: shape,
       child: InkWell(
         borderRadius: shape,
@@ -213,14 +215,14 @@ class GenderPicker extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 34, color: AppColors.ink),
+              Icon(icon, size: 34, color: context.colors.ink),
               const SizedBox(height: 4),
               Text(
                 gender.label,
                 style: AppText.body(
                   13,
                   weight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: selected ? AppColors.dark : AppColors.muted,
+                  color: selected ? context.colors.dark : context.colors.muted,
                 ),
               ),
             ],
@@ -266,12 +268,12 @@ class CounterPill extends StatelessWidget {
           height: 30,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: AppColors.mint,
+            color: context.colors.mint,
             borderRadius: BorderRadius.circular(15),
           ),
           child: Text(
             valueText,
-            style: AppText.body(14, weight: FontWeight.w700, color: AppColors.dark),
+            style: AppText.body(14, weight: FontWeight.w700, color: context.colors.dark),
           ),
         ),
         const SizedBox(width: 6),
@@ -325,14 +327,14 @@ class _HoldButtonState extends State<_HoldButton> {
         width: 30,
         height: 30,
         decoration: BoxDecoration(
-          color: AppColors.mintSoft,
+          color: context.colors.mintSoft,
           shape: BoxShape.circle,
           border: Border.all(color: Colors.transparent),
         ),
         child: Icon(
           widget.icon,
           size: 16,
-          color: enabled ? AppColors.dark : AppColors.border,
+          color: enabled ? context.colors.dark : context.colors.border,
         ),
       ),
     );
