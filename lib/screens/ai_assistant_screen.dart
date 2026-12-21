@@ -32,6 +32,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   ];
 
   final TextEditingController _input = TextEditingController();
+  final FocusNode _inputFocus = FocusNode();
   final ScrollController _scroll = ScrollController();
   late final VoiceInputService _voice;
   int _lastItemCount = 0;
@@ -54,6 +55,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   void dispose() {
     _voice.dispose();
     _input.dispose();
+    _inputFocus.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -69,9 +71,36 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     });
   }
 
+  void _showSnack(String message, {bool isError = false}) {
+    if (!mounted) return;
+    final colors = context.colors;
+    final navInset = floatingNavInset(context);
+    final bottomMargin = navInset > 0 ? navInset + 64.0 : 64.0;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          margin: EdgeInsets.fromLTRB(16, 0, 16, bottomMargin),
+          backgroundColor: isError ? colors.danger : colors.dark,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          content: Text(
+            message,
+            style: AppText.body(
+              13,
+              weight: FontWeight.w600,
+              color: isError ? colors.onDanger : colors.surface,
+            ),
+          ),
+        ),
+      );
+  }
+
   Future<void> _toggleMic() async {
     final chat = context.read<ChatController>();
-    final messenger = ScaffoldMessenger.of(context);
 
     if (_voice.isListening) {
       final recognized = await _voice.stopListening();
@@ -82,9 +111,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           selection: TextSelection.collapsed(offset: recognized.length),
         );
       } else if (_voice.errorMessage != null) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(_voice.errorMessage!)),
-        );
+        _showSnack(_voice.errorMessage!, isError: true);
       }
       return;
     }
@@ -93,9 +120,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     await _voice.startListening();
     if (!mounted) return;
     if (_voice.errorMessage != null) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(_voice.errorMessage!)),
-      );
+      _showSnack(
+        _voice.errorMessage!, isError: true);
     }
   }
 
@@ -120,20 +146,20 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
 
   Future<void> _confirmClear() async {
     final chat = context.read<ChatController>();
-    final messenger = ScaffoldMessenger.of(context);
+
+    _inputFocus.unfocus();
+    FocusManager.instance.primaryFocus?.unfocus();
 
     final confirmed = await showClearChatDialog(context);
+    if (!mounted) return;
+    _inputFocus.unfocus();
     if (confirmed != true) return;
 
     try {
       await chat.clearHistory();
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Riwayat chat dihapus.')),
-      );
+      _showSnack('Riwayat chat dihapus.');
     } catch (_) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Gagal menghapus riwayat. Coba lagi.')),
-      );
+      _showSnack('Gagal menghapus riwayat. Coba lagi.', isError: true);
     }
   }
 
@@ -246,6 +272,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           ),
         _InputBar(
           controller: _input,
+          focusNode: _inputFocus,
           voice: _voice,
           sending: chat.isSending,
           keyboardOpen: keyboardOpen,
@@ -840,6 +867,7 @@ class _TypingBubble extends StatelessWidget {
 class _InputBar extends StatelessWidget {
   const _InputBar({
     required this.controller,
+    required this.focusNode,
     required this.voice,
     required this.sending,
     required this.keyboardOpen,
@@ -848,6 +876,7 @@ class _InputBar extends StatelessWidget {
   });
 
   final TextEditingController controller;
+  final FocusNode focusNode;
   final VoiceInputService voice;
   final bool sending;
   final bool keyboardOpen;
@@ -900,6 +929,7 @@ class _InputBar extends StatelessWidget {
                         )
                       : TextField(
                           controller: controller,
+                          focusNode: focusNode,
                           minLines: 1,
                           maxLines: 4,
                           keyboardType: TextInputType.text,

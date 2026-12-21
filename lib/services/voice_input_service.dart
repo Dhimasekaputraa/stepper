@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
@@ -20,6 +22,19 @@ class VoiceInputService extends ChangeNotifier {
   bool get isListening => _isListening;
   String get transcript => _transcript;
   String? get errorMessage => _errorMessage;
+
+  Future<bool> hasInternetConnection() async {
+    if (kIsWeb) return true;
+    try {
+      final result = await InternetAddress.lookup('dns.google')
+          .timeout(const Duration(seconds: 3));
+      return result.isNotEmpty && result.first.rawAddress.isNotEmpty;
+    } on SocketException {
+      return false;
+    } on TimeoutException {
+      return false;
+    }
+  }
 
   Future<bool> _ensureReady() async {
     _errorMessage = null;
@@ -74,6 +89,13 @@ class VoiceInputService extends ChangeNotifier {
 
   Future<void> startListening({String initialText = ''}) async {
     if (_isListening) return;
+
+    final online = await hasInternetConnection();
+    if (!online) {
+      _errorMessage = 'Tidak ada koneksi internet. Aktifkan jaringan untuk memakai mikrofon.';
+      notifyListeners();
+      return;
+    }
 
     final ready = await _ensureReady();
     if (!ready) return;
